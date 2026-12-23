@@ -544,43 +544,39 @@ function render(){
  if(page===7)orderPage()
  if(page===5||page===6)directory()
  if(page===3){
- view.innerHTML='<form id="query"><label>Producto, color y talla<input required value="¿Queda camiseta negra en talla M?"></label><button>Consultar</button></form><p class="line" id="reply" role="status"></p><p>Simulación por palabras clave. Sin IA ni envío de mensajes.</p>'
- if(cloud){
- const policies={envios:'Envíos',devoluciones:'Devoluciones y cambios',horarios:'Horarios',recogida:'Recogida'}
- view.insertAdjacentHTML('beforeend','<details><summary>Políticas de la tienda</summary><form id="policies">'+Object.entries(policies).map(([id,title])=>'<label>'+title+'<textarea name="'+id+'" maxlength="1000">'+escapeText(data.policies?.[id]||'')+'</textarea></label>').join('')+'<button>Guardar políticas</button></form></details>')
- $('#policies').onsubmit=e=>{e.preventDefault();save({...data,policies:Object.fromEntries(new FormData(e.target))})}
- $('#query input').value=''
- $('#reply').nextElementSibling.textContent='Consulta interna · Solo para personal autorizado. No introduzcas datos personales.'
- }else $('#reply').textContent=answer(items,$('#query input').value)
- $('#query').onsubmit=async e=>{
- e.preventDefault()
- const q=$('#query input').value,out=$('#reply'),session=cloud
- if(!cloud){out.textContent=answer(items,q);return}
- out.textContent='Consultando…'
- try{
- const result=await api('ask',{question:q})
- if(session!==cloud||!out.isConnected)return
- out.textContent='Asistente automatizado · '+result.text
- if(result.handoff){
- const next=structuredClone(data)
- ;(next.requests??=[]).unshift({question:q,date:Date.now()})
- await cloudSave(next)
- if(data===next&&page===3)$('#reply').textContent='No puedo confirmarlo. Consulta guardada en Mensajes para revisión humana.'
- }else if(Number.isInteger(result.draft)){
- const button=document.createElement('button')
- button.textContent='Revisar borrador';button.onclick=()=>showCart(result.draft);out.append(button)
- }
- }catch{out.textContent='No puedo confirmar ese dato. Consulta al personal.'}
- }
+ view.innerHTML='<form id="query"><label>Pregunta por productos o pedidos<input required value="¿Queda camiseta negra en talla M?"></label><button>Consultar</button></form><p class="line" id="reply" role="status"></p><p>Simulación local · Sin IA ni envío de mensajes.</p>'
+ const reply=()=>$('#reply').textContent=answer(items,$('#query input').value)
+ $('#query').onsubmit=e=>{e.preventDefault();reply()}
+ reply()
  }
 }
+const fold=s=>norm(String(s??'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function answer(items,q){
- if(/persona|humano|agente|empleado/i.test(q))return 'Soy el asistente automatizado. En la demo no hay agentes conectados.'
- const clean=s=>norm(s.replace(/[¿?¡!,]/g,' '))
- const text=clean(q).replace(/^(queda |quedan |hay |tienes )/,'').replace(' en talla ',' ').replace(' talla ',' ')
- const hits=items.filter(r=>clean([r.product,r.color,r.size].join(' '))===text||[r.product,r.color,r.size].every(v=>clean(v).split(' ').every(w=>text.split(' ').includes(w))))
+ const intro='Soy el asistente automatizado. '
+ const unknown=intro+'No puedo confirmarlo. Indica producto, color y talla o consulta al personal.'
+ const text=fold(q).replace(/[¿?¡!,.:;]/g,' ').replace(/\s+/g,' ').trim()
+ if(/\b(persona|humano|humana|agente|empleado|alguien)\b/.test(text))return intro+'Puedes consultar al personal. La demo no conecta con personas reales.'
+ if(/%|descuento|oferta|plazo|entrega|envio|devolucion|rebaja/.test(text))return unknown
+ if(/\bpedido\b/.test(text)){
+ const id=text.match(/#?\d+/)?.[0]
+ const name=text.split(/pedido (?:de |del )/)[1]
+ const matches=data.sales.filter(s=>id?Number(s.orderNumber?.slice(1))===Number(id.replace('#','')):name&&(' '+fold(s.customer)+' ').includes(' '+name+' '))
+ if(matches.length>1)return intro+'Hay varios pedidos. Indica el número para consultar uno.'
+ const r=matches[0]
+ return r&&statuses.includes(r.status)?intro+'Pedido '+r.orderNumber+' · '+r.status+'.':intro+'No puedo confirmarlo. Comprueba el número de pedido.'
+ }
+ const sizes=/\btallas\b/.test(text)
+ const tokenize=v=>fold(v).split(/\s+/).filter(Boolean).map(w=>({azules:'azul',blancas:'blanco',blanca:'blanco',negros:'negra',negro:'negra'})[w]||(w.length>3?w.replace(/s$/,''):w))
+ const key=words=>words.sort().join(' ')
+ const wanted=key(tokenize(text.replace(/\b(queda|quedan|teneis|hay|tienes|tiene|tienen|en|talla|tallas|del|de|la|las|los|el|cuanto|cuesta|cuestan|precio|que|por|favor|hola|una|un|me|puedes|decir|cual|es|disponibles|disponible)\b/g,' ')))
+ const hits=items.filter(r=>key(tokenize([r.product,r.color,sizes?'':r.size].join(' ')))===wanted)
+ if(sizes&&hits.length){
+ const available=hits.filter(r=>r.stock>0).map(r=>r.size+' ('+r.stock+' ud.)')
+ return intro+(available.length?'Tallas disponibles: '+available.join(', '):'Todas las tallas están agotadas.')
+ }
+ if(hits.length!==1)return unknown
  const r=hits[0]
- return 'Soy el asistente automatizado. '+(hits.length===1&&!/descuento|envío|plazo|devolución/i.test(q)?label(r)+': '+(r.stock?r.stock+' ud.':'agotado')+' · '+money(r.price):'No puedo confirmarlo. Indica producto, color y talla o consulta al personal.')
+ return intro+label(r)+' · '+(r.stock?r.stock+' ud.':'agotado')+' · '+money(r.price)
 }
 view.onclick=e=>{
  const action=e.target.closest?.('button')?.dataset||{}
