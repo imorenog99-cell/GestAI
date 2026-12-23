@@ -1,3 +1,6 @@
+-- BORRADOR SIN DESPLEGAR. Antes de conectar la app falta completar y validar
+-- proveedores, clientes y fechas de cambio de estado de pedidos como registros
+-- independientes. Las vistas provisionales sobre JSON ya exponen parte de los datos.
 -- Instalación nueva. Ejecutar una vez en un proyecto de pruebas vacío.
 begin;
 create table public.g_members(

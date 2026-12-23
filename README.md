@@ -1,7 +1,7 @@
-# GestAI · APP Gestión
+# GestAI · Aplicación de gestión interna del dueño de la tienda. Los clientes finales no acceden.
 
-Prototipo para tiendas de moda. Usa Node.js 22.13 o posterior. Ejecuta `node server.cjs` y abre http://127.0.0.1:4173/ o usa `Iniciar.cmd` en Windows. Las pruebas locales se ejecutan con `node test.cjs` y `node backend.test.cjs`.
+La demo local de Moda Centro usa datos ficticios. El dueño registra una venta ya realizada fuera de GestAI con cantidad y cliente. Cada venta descuenta existencias y genera un pedido pendiente con número fijo. La aplicación no procesa cobros.
 
-La demo arranca sin credenciales. Los datos se guardan en este navegador. La opción de restablecer afecta solo a la tienda de prueba seleccionada. No uses datos personales reales.
+Abre `Iniciar.cmd` o usa Node.js 22 o superior con `node server.cjs` y entra en http://127.0.0.1:4173/. Los cambios se guardan en el navegador. Usa siempre la misma dirección. En Inicio, **Restablecer datos demo** solicita confirmación y recupera Moda Centro.
 
-Consulta [PROYECTO.md](PROYECTO.md) para ver el alcance y las pruebas pendientes. Las integraciones externas necesitan configuración y validación. Nunca subas claves ni exportaciones comerciales.
+Ejecuta `node test.cjs` desde la raíz. Consulta [PROYECTO.md](PROYECTO.md) para conocer el alcance y las pruebas. No guardes credenciales ni datos reales.
