@@ -1,6 +1,10 @@
 -- BORRADOR SIN DESPLEGAR. Antes de conectar la app falta completar y validar
 -- proveedores, clientes y fechas de cambio de estado de pedidos como registros
 -- independientes. Las vistas provisionales sobre JSON ya exponen parte de los datos.
+-- Contrato de backend.cjs: g_members autoriza, g_workspace guarda el estado y
+-- g_messages registra mensajes. Solo g_save(expected,payload) modifica el estado.
+-- Sustituye a g_write. El inventario reside en state.items, sin tabla g_items.
+-- g_orders, g_customers y g_suppliers son vistas limitadas por las políticas de la tienda.
 -- Instalación nueva. Ejecutar una vez en un proyecto de pruebas vacío.
 begin;
 create table public.g_members(
@@ -22,11 +26,12 @@ revoke all on public.g_members,public.g_workspace from public, anon, authenticat
 grant select on public.g_members,public.g_workspace to authenticated;
 create policy own_member on public.g_members for select to authenticated using(user_id=(select auth.uid()));
 create policy own_shop on public.g_workspace for select to authenticated using(shop in (select m.shop from public.g_members m where user_id=(select auth.uid())));
--- Atomic compare-and-swap. Only trusted owner accounts can write the pilot workspace.
+-- La revisión evita sobrescribir otra sesión. Requiere permiso de edición en la tienda.
 create function public.g_save(expected bigint, payload jsonb) returns bigint
 language plpgsql security definer set search_path='' as $$
 declare result bigint;
 begin
+ if payload is null or expected is null then raise exception 'Missing payload or revision'; end if;
  if exists(select from jsonb_array_elements(payload->'items') r where (r->>'stock')::int<0)
  or exists(select from jsonb_array_elements(payload->'sales') r group by r->>'number' having count(*)>1)
  then raise exception 'Invalid inventory or order'; end if;

@@ -61,3 +61,15 @@ assert.ok(!allowed({...other,origin:local.origin},cfg))
 assert.ok(!allowed({...other,host:local.host},cfg))
 assert.ok(!allowed({host:other.host},cfg))
 console.log('OK: host y origen configurables')
+const fs=require('node:fs')
+const sql=fs.readFileSync('supabase.sql','utf8').replace(/--.*/g,'').toLowerCase()
+const apiSource=fs.readFileSync('backend.cjs','utf8')
+const endpoints=[...apiSource.matchAll(/\/rest\/v1\/(rpc\/)?(g_\w+)/g)]
+assert.ok(endpoints.length>=4)
+for(const [,rpc,name] of endpoints){
+ assert.ok(sql.includes('create '+(rpc?'function':'table')+' public.'+name+'('),name)
+ if(!rpc)assert.ok(sql.includes('alter table public.'+name+' enable row level security'))
+}
+assert.ok(sql.includes('grant execute on function public.g_save(bigint,jsonb) to authenticated'))
+assert.ok(sql.includes('m.shop=w.shop and m.can_edit'))
+console.log('OK: contrato SQL estático y RLS')
