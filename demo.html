@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APP Gestión · Tienda de prueba</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:4vw;background:#f4f5ef;color:#173b35;font:16px/1.5 system-ui}
+header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #ccd5ca;padding-bottom:18px}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.05em;margin-bottom:0}
+h2{font-size:20px;margin-top:0}small,p{color:#48635e}article{background:white;border:1px solid #dde4db;border-radius:18px;padding:22px;flex:1}
+section{align-items:stretch;margin:20px 0}strong{display:block;font-size:26px}
+input,button,select{font:inherit;border:1px solid #cad6ce;padding:10px;border-radius:10px;background:white;color:inherit;max-width:100%}
+button{cursor:pointer;background:#11594c;color:white;border:0}button:disabled{background:#788784;cursor:default}
+.row{padding:16px 0;border-top:1px solid #eee}.low{color:#a24519}aside{background:#dbf4dc;padding:16px;border-radius:14px;margin:18px 0}
+input{width:100%;margin:10px 0}#list{flex:1.55}#chat{background:#173b35;color:white}#chat button{background:#cdf69e;color:#173b35}
+aside{color:#173b35}footer{font-size:14px} @media(max-width:760px){section{display:grid;grid-template-columns:100%}}
+</style>
+<header><b>◩ &nbsp; APP Gestión</b><label>Tienda de prueba &nbsp; <select id="shop"><option>Lino Studio</option><option>Distrito Sur</option></select></label></header>
+<h1>Resumen de tienda</h1>
+<p>Simulación local · Datos ficticios · Al recargar se reinician las dos tiendas.</p>
+<section id="metrics"></section>
+<section><article id="list"></article>
+<article id="chat"><h2>Probar el asistente</h2>
+<form><label for="q">Mensaje del comprador</label>
+<input id="q" required maxlength="200" value="¿Queda camiseta negra en talla M?">
+<button>Consultar inventario</button></form>
+<aside aria-live="polite" id="answer"></aside>
+Prueba a vender la última camiseta M y vuelve a preguntar. También puedes buscar «zapatillas blancas 39».</article></section>
+<article><h2>Ventas confirmadas</h2><div id="history"></div></article>
+<footer><p>El margen bruto descuenta solo el coste del producto. El asistente usa reglas locales. Sin conexión a redes sociales.</p></footer>
+<script>
+const el=id=>document.getElementById(id)
+const stores=[1,6].map((stock,i)=>({items:[
+ ['Camiseta negra','M',stock,2500+i*500,1100],
+ ['Camiseta negra','L',4,2500+i*500,1100],
+ ['Zapatillas blancas','39',2,6900,3900]],sales:[]}))
+const current=()=>stores[el('shop').selectedIndex]
+const money=cents=>(cents/100).toLocaleString('es-ES',{style:'currency',currency:'EUR'})
+function ask(){
+ const tokens=el('q').value.toLowerCase().match(/[a-záéíóúñ0-9]+/g)||[]
+ const words=new Set('queda quedan hay tienes tenéis en talla la el de una unas precio cuánto cuesta cuestan camiseta negra zapatillas blancas m l 39'.split(' '))
+ const matches=current().items.filter(([name,size])=>[...name.toLowerCase().split(' '),size.toLowerCase()].every(w=>tokens.includes(w)))
+ const item=matches[0]
+ const valid=matches.length===1 && tokens.every(t=>words.has(t)) &&
+ tokens.filter(t=>['m','l','39','camiseta','zapatillas'].includes(t)).length===2
+ el('answer').textContent='Soy el asistente automatizado. '+(valid ?
+ item[0]+', talla '+item[1]+': '+(item[2]?item[2]+' ud. disponibles':'agotada')+' · '+money(item[3]) :
+ 'No puedo confirmar esa consulta. Indica producto, color y talla o consulta al personal de la tienda.')
+}
+function render(){
+ const {items,sales}=current()
+ const sum=fn=>sales.reduce((total,row)=>total+fn(row),0)
+ el('metrics').innerHTML=[['Ventas',sales.length],['Ingresos',money(sum(r=>r.price))],['Margen bruto',money(sum(r=>r.price-r.cost))],['Variantes con ≤ 2 ud.',items.filter(r=>r[2]<=2).length]].map(([k,v])=>'<article>'+k+'<strong>'+v+'</strong></article>').join('')
+ el('list').innerHTML='<h2>Inventario por talla</h2>'
+ items.forEach((row,i)=>{
+ const [name,size,qty,price,cost]=row
+ const div=document.createElement('div')
+ div.className='row'
+ div.innerHTML='<div><b>'+name+' · '+size+'</b><br><small>'+money(price)+' · <span class="'+(qty<=2?'low':'')+'">'+qty+' ud.</span></small></div>'
+ const button=document.createElement('button')
+ button.disabled=!qty
+ button.textContent=qty?'Vender 1 ud.':'Agotado'
+ button.onclick=()=>{
+ if(row[2]>0 && confirm('¿Confirmar venta de '+name+' '+size+' por '+money(price)+'?')){
+ row[2]--
+ sales.unshift({name,size,price,cost})
+ render()
+ }}
+ div.append(button)
+ el('list').append(div)
+ })
+ el('history').textContent=sales.map(r=>r.name+' '+r.size+' · '+money(r.price)).join('  /  ')||'Sin ventas en esta sesión.'
+ ask()
+}
+el('shop').onchange=render
+document.querySelector('form').onsubmit=e=>{e.preventDefault();ask()}
+render()
+</script></html>
