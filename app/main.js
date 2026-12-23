@@ -48,7 +48,7 @@ function directory(){
  if(page===5)view.innerHTML=(clientFilter?'<button class="light" data-clients>← Todos los clientes</button>':'')+(customers().filter(n=>!clientFilter||clientFilter===n).map(n=>{
  const orders=data.sales.filter(s=>s.customer===n)
  const id=conversations().findIndex(c=>c.name===n)
- return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${clientFilter?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+data.sales.indexOf(s)+'">'+orderNo(data.sales.indexOf(s))+' · '+escapeText(s.status||'Entregado')+'</button> '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
+ return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${clientFilter?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+s.orderNumber+'">'+orderNo(data.sales.indexOf(s))+' · '+escapeText(s.status||'Entregado')+'</button> '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
  }).join('')||'Añade un cliente al registrar una venta.')
  if(page===6){
  view.innerHTML=purchasePanel()+'<form class="line" id="vendor"><label>Proveedor<input name="vendorName" required maxlength="60"></label><label>Correo<input type="email" name="email" maxlength="120"></label><button>Añadir proveedor</button></form>'+data.suppliers.map(v=>{
@@ -69,15 +69,18 @@ function directory(){
  }
 }
 let stage=0, clientFilter='', query=''
+const formatOrder=n=>'#'+String(n).padStart(4,'0')
 function numberOrders(db){
  let last=db.lastOrder||0
- for(const s of db.sales)last=Math.max(last,s.number||0)
- for(const s of [...db.sales].reverse())if(!s.number)s.number=++last
+ for(const s of db.sales)last=Math.max(last,Number(s.orderNumber?.slice(1))||s.number||0)
+ for(const s of [...db.sales].reverse()){
+ if(!s.orderNumber)s.orderNumber=formatOrder(s.number||++last)
+ }
  db.lastOrder=last
 }
-const orderNo=i=>'#'+String(Number(data.sales[i].number)).padStart(4,'0')
+const orderNo=i=>data.sales[i].orderNumber
 function historyPage(){
- view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Registrar ventas · Historial</h2>'+ (data.sales.map((s,i)=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${i}">Pedido ${orderNo(i)}</button></div>`).join('')||'Aún no hay ventas.')
+ view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Registrar ventas · Historial</h2>'+ (data.sales.map((s,i)=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${s.orderNumber}">Pedido ${orderNo(i)}</button></div>`).join('')||'Aún no hay ventas.')
 }
 function orderLines(db,s){
  if(s.lines)return s.lines
@@ -190,7 +193,7 @@ function load(){
  raw=localStorage.getItem(key())
  data=raw===null?($('#shop').selectedIndex===2?seed():sample($('#shop').selectedIndex)):JSON.parse(raw)
  data.suppliers??=[]
- const migrate=data.sales.some(s=>!s.number)
+ const migrate=data.sales.some(s=>!s.orderNumber)
  numberOrders(data)
  if(migrate||raw===null&&$('#shop').selectedIndex===2){raw=JSON.stringify(data);localStorage.setItem(key(),raw)}
  render()
@@ -220,7 +223,7 @@ function checkout(db,basket,customer,discount,payment){
  }
  if(discount>price)return null
  numberOrders(next)
- next.sales.unshift({number:++next.lastOrder,lines,name:lines.map(l=>l.name).join(' / '),quantity,customer:customer.trim(),status:statuses[0],price:price-discount,cost,discount,payment,date:Date.now()})
+ next.sales.unshift({orderNumber:formatOrder(++next.lastOrder),number:next.lastOrder,lines,name:lines.map(l=>l.name).join(' / '),quantity,customer:customer.trim(),status:statuses[0],price:price-discount,cost,discount,payment,date:Date.now()})
  return next
 }
 function receipt(s){
@@ -628,7 +631,7 @@ view.onclick=e=>{
  if('channel' in action){filter=Number(action.channel);selected=-1;render();return}
  if('back' in action){selected=-1;render();return}
  if('chat' in action){if(page!==4)filter=0;updateChat(Number(action.chat));window.scrollTo(0,0);return}
- if('order' in action){page=7;stage=0;query=orderNo(Number(action.order));render();window.scrollTo(0,0);return}
+ if('order' in action){page=7;stage=0;query=action.order;render();window.scrollTo(0,0);return}
  if('customer' in action||'clients' in action){clientFilter=data.sales[action.customer]?.customer||'';page=5;render();window.scrollTo(0,0);return}
  if('assign' in action){
  const name=prompt('Nombre del cliente')?.trim()
