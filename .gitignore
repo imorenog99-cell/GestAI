@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+*.xlsx
+*.csv
+*.sqlite*
+*.log
+.DS_Store
+Thumbs.db
