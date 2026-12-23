@@ -1,15 +1,7 @@
-# APP Gestión
+# GestAI · APP Gestión
 
-Prototipo local de gestión para tiendas de moda. Incluye panel, inventario por variante, exportación a Excel, ventas y mensajería simulada.
+Prototipo para tiendas de moda. Usa Node.js 22.13 o posterior. Ejecuta `node server.cjs` y abre http://127.0.0.1:4173/ o usa `Iniciar.cmd` en Windows. Las pruebas locales se ejecutan con `node test.cjs` y `node backend.test.cjs`.
 
-## Probar
+La demo arranca sin credenciales. Los datos se guardan en este navegador. La opción de restablecer afecta solo a la tienda de prueba seleccionada. No uses datos personales reales.
 
-Con Node.js 22 o superior, ejecuta `node server.cjs` y abre http://127.0.0.1:4173/. En Windows también puedes usar `Iniciar.cmd`. Ejecuta `node test.cjs` para comprobar la lógica.
-
-La tienda Moda Centro contiene datos ficticios. En Proveedores puedes crear proveedores y consultar sus variantes. Asigna cada proveedor al editar el inventario. Cada venta genera un pedido pendiente. El archivo supabase.sql es un borrador sin desplegar y la demo funciona solo en local.
-
-## Colaborar
-
-La aplicación actual está en `app/`. Consulta `PROYECTO.md` para conocer las decisiones de diseño.
-
-Usa datos ficticios. El inventario, las ventas y las conversaciones se guardan en el navegador de cada persona. El repositorio solo comparte el código. No subas credenciales, exportaciones ni datos de clientes.
+Consulta [PROYECTO.md](PROYECTO.md) para ver el alcance y las pruebas pendientes. Las integraciones externas necesitan configuración y validación. Nunca subas claves ni exportaciones comerciales.

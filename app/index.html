@@ -3,15 +3,16 @@
 <meta name="theme-color" content="#142f31"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
 <title>APP Gestión</title><link rel="stylesheet" href="style.css">
 <body><header><img src="icon-192.png" width="40" alt="">APP Gestión<select id="shop" aria-label="Tienda"><option>Lino Studio</option><option>Distrito Sur</option><option selected>Moda Centro · Demo</option></select></header>
-<main><small>DEMO LOCAL · DATOS DE PRUEBA</small><h1 id="title"></h1>
+<main><button class="light" id="loginBtn">Acceso tienda</button> <small id="context">DEMO LOCAL · DATOS DE PRUEBA</small><h1 id="title"></h1>
 <div id="status" role="status"></div><div id="view"></div></main>
 <nav><button>Inicio</button><button>Inventario</button><button>Ventas</button><button>Asistente</button><button>Mensajes</button><button>Clientes</button><button>Proveedores</button><button>Pedidos</button></nav>
 <dialog><form id="editor"><h2 id="heading"></h2>
-<label>Producto<input name="product" required maxlength="60"></label>
+<label>Foto opcional<input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp"></label><label>Producto<input name="product" required maxlength="60"></label>
 <div class="grid"><label>Color<input name="color" required maxlength="24"></label><label>Talla<input name="size" required maxlength="10"></label>
 <label>Coste (€)<input name="cost" type="number" step=".01" min="0" max="999999" required></label>
 <label>Precio (€)<input name="price" type="number" step=".01" min="0" max="999999" required></label></div>
 <label>Proveedor<select name="supplier"></select></label><label>Unidades<input name="stock" type="number" min="0" max="999999" required></label>
 <p id="error" role="alert"></p><button>Guardar</button> <button type="button" class="light" onclick="this.closest('dialog').close()">Cancelar</button></form></dialog>
-<dialog id="order"><form id="checkout"><h2 id="productName"></h2><label>Unidades<input type="number" name="quantity" min="1" value="1" required></label><label>Cliente<input name="customer" list="buyers" maxlength="100" required placeholder="Selecciona o escribe un cliente"></label><datalist id="buyers"></datalist><p id="amount"></p><button>Confirmar venta</button> <button class="light" type="button" onclick="this.closest('dialog').close()">Cancelar</button></form></dialog>
+<dialog id="order"><form id="checkout"><h2>Nueva venta</h2><div id="cart"></div><select aria-label="Añadir producto" id="more"></select><label>Descuento (€)<input type="number" step=".01" min="0" name="discount" value="0" required></label><label>Pago<select name="payment"><option>Tarjeta</option><option>Efectivo</option><option>Bizum</option><option>Transferencia</option></select></label><label>Cliente<input name="customer" list="buyers" maxlength="100" required placeholder="Selecciona o escribe un cliente"></label><datalist id="buyers"></datalist><p id="amount"></p><button>Confirmar venta</button> <button class="light" type="button" onclick="this.closest('dialog').close()">Cancelar</button></form></dialog>
+<dialog id="auth"><form method="post" id="signin"><h2>Acceso a tienda</h2><label>Correo<input type="email" required name="email"></label><label>Contraseña<input type="password" required name="password"></label><button>Entrar</button> <button type="button" class="light" onclick="this.closest('dialog').close()">Cancelar</button></form></dialog>
 <script src="excel.js"></script><script src="main.js"></script></body></html>

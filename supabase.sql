@@ -1,66 +1,61 @@
+-- Instalación nueva. Ejecutar una vez en un proyecto de pruebas vacío.
 begin;
-create table public.g_members (
+create table public.g_members(
  user_id uuid primary key references auth.users on delete cascade,
  shop uuid not null, can_edit boolean not null default false
 );
-create table public.g_items (
- id uuid primary key default gen_random_uuid(), shop uuid not null,
- product text not null, color text not null, size text not null,
- stock integer not null check(stock between 0 and 999999),
- price integer not null check(price between 0 and 99999900),
- cost integer not null check(cost between 0 and 99999900),
- version bigint not null default 1,
- check(length(trim(product)) between 1 and 60 and length(trim(color)) between 1 and 24 and length(trim(size)) between 1 and 10)
+create table public.g_workspace(
+ shop uuid primary key default gen_random_uuid(), name text not null,
+ revision bigint not null default 0,
+ state jsonb not null default '{"items":[],"sales":[],"suppliers":[],"lastOrder":0}',
+ check(jsonb_typeof(state)='object' and state ?& array['items','sales','suppliers','lastOrder']
+ and jsonb_typeof(state->'items')='array' and jsonb_typeof(state->'sales')='array'
+ and jsonb_typeof(state->'suppliers')='array')
 );
-create unique index g_variant on public.g_items(shop,lower(product),lower(color),lower(size));
-create table public.g_orders (
- id uuid primary key, shop uuid not null, name text not null,
- customer text not null check(length(customer)<=100),
- quantity integer not null check(quantity between 1 and 999999),
- price bigint not null, cost bigint not null, created_at timestamptz not null default now(),
- status text not null default 'Pendiente' check(status in ('Pendiente','Enviado','Entregado'))
-);
+alter table public.g_members add foreign key(shop) references public.g_workspace(shop);
 alter table public.g_members enable row level security;
-alter table public.g_items enable row level security;
-alter table public.g_orders enable row level security;
-revoke all on public.g_members,public.g_items,public.g_orders from public,anon,authenticated;
-grant select on public.g_members,public.g_items,public.g_orders to authenticated;
-create policy own_membership on public.g_members for select to authenticated using(user_id=auth.uid());
-create policy own_stock on public.g_items for select to authenticated using(shop=(select m.shop from public.g_members m where user_id=auth.uid()));
-create policy own_orders on public.g_orders for select to authenticated using(shop=(select m.shop from public.g_members m where user_id=auth.uid()));
-
-create function public.g_write(op text, payload jsonb) returns void
+alter table public.g_workspace enable row level security;
+revoke all on public.g_members,public.g_workspace from public, anon, authenticated;
+grant select on public.g_members,public.g_workspace to authenticated;
+create policy own_member on public.g_members for select to authenticated using(user_id=(select auth.uid()));
+create policy own_shop on public.g_workspace for select to authenticated using(shop in (select m.shop from public.g_members m where user_id=(select auth.uid())));
+-- Atomic compare-and-swap. Only trusted owner accounts can write the pilot workspace.
+create function public.g_save(expected bigint, payload jsonb) returns bigint
 language plpgsql security definer set search_path='' as $$
-declare
- m public.g_members;
- r public.g_items;
- q integer;
- target uuid := (payload->>'id')::uuid;
+declare result bigint;
 begin
- select * into strict m from public.g_members where user_id=auth.uid() for share;
- if op='item' and m.can_edit then
-   if target is null then
-     insert into public.g_items(shop,product,color,size,stock,price,cost)
-     values(m.shop,trim(payload->>'product'),trim(payload->>'color'),trim(payload->>'size'),(payload->>'stock')::int,(payload->>'price')::int,(payload->>'cost')::int);
-   else
-     update public.g_items set product=trim(payload->>'product'),color=trim(payload->>'color'),size=trim(payload->>'size'),
-       stock=(payload->>'stock')::int,price=(payload->>'price')::int,cost=(payload->>'cost')::int,version=version+1
-     where id=target and shop=m.shop and version=(payload->>'version')::bigint;
-     if not found then raise exception 'Conflicto'; end if;
-   end if;
- elsif op='sell' then
-   q:=(payload->>'quantity')::int;
-   update public.g_items set stock=stock-q,version=version+1
-   where id=target and shop=m.shop and q>0 and stock>=q and version=(payload->>'version')::bigint returning * into strict r;
-   insert into public.g_orders(id,shop,name,customer,quantity,price,cost)
-   values((payload->>'request')::uuid,m.shop,r.product||' · '||r.color||' · '||r.size,trim(payload->>'customer'),q,r.price::bigint*q,r.cost::bigint*q);
- elsif op='advance' then
-   update public.g_orders set status=case status when 'Pendiente' then 'Enviado' else 'Entregado' end
-   where shop=m.shop and id=target and status=payload->>'status' and status<>'Entregado';
-   if not found then raise exception 'Conflicto'; end if;
- else raise exception 'Operación no permitida';
- end if;
+ if exists(select from jsonb_array_elements(payload->'items') r where (r->>'stock')::int<0)
+ or exists(select from jsonb_array_elements(payload->'sales') r group by r->>'number' having count(*)>1)
+ then raise exception 'Invalid inventory or order'; end if;
+ update public.g_workspace w set state=payload,revision=revision+1
+ where revision=expected and exists(select from public.g_members m where m.user_id=auth.uid() and m.shop=w.shop and m.can_edit)
+ and (payload->>'lastOrder')::bigint >= (state->>'lastOrder')::bigint
+ returning revision into strict result;
+ return result;
 end $$;
-revoke all on function public.g_write(text,jsonb) from public,anon;
-grant execute on function public.g_write(text,jsonb) to authenticated;
+revoke all on function public.g_save(bigint,jsonb) from public,anon;
+grant execute on function public.g_save(bigint,jsonb) to authenticated;
+create view public.g_suppliers with(security_invoker=true) as
+ select shop,s->>'name' as name,s->>'email' as email from public.g_workspace cross join lateral jsonb_array_elements(state->'suppliers') s;
+create view public.g_customers with(security_invoker=true) as
+ select shop,s->>'customer' as name,count(*) as orders from public.g_workspace cross join lateral jsonb_array_elements(state->'sales') s
+ where nullif(s->>'customer','') is not null group by 1,2;
+create view public.g_orders with(security_invoker=true) as
+ select shop,(s->>'number')::bigint as number,s->>'customer' as customer,s->'lines' as lines,s->>'status' as status,
+ to_timestamp((s->>'date')::double precision/1000) as created_at,
+ to_timestamp((s->'events'->>'Enviado')::double precision/1000) as shipped_at,
+ to_timestamp((s->'events'->>'Entregado')::double precision/1000) as delivered_at,
+ (s->>'price')::bigint as total_cents, s->>'payment' as payment from public.g_workspace cross join lateral jsonb_array_elements(state->'sales') s;
+revoke all on public.g_suppliers,public.g_customers,public.g_orders from public,anon;
+grant select on public.g_suppliers,public.g_customers,public.g_orders to authenticated;
+create table public.g_messages(
+ shop uuid references public.g_workspace not null, ch int not null check(ch in(1,2)),
+ peer text not null, mid text not null, body text not null, ts bigint not null, mine boolean not null,
+ primary key(shop,ch,mid)
+);
+alter table public.g_messages enable row level security;
+revoke all on public.g_messages from public,anon,authenticated;
+grant select on public.g_messages to authenticated;
+grant select,insert on public.g_messages to service_role;
+create policy own_messages on public.g_messages for select to authenticated using(shop in (select shop from public.g_members where user_id=auth.uid()));
 commit;

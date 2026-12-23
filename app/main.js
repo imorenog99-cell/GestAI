@@ -25,17 +25,41 @@ function seed(){
  return {items,sales,suppliers}
 }
 function customers(){return [...new Set(data.sales.map(s=>s.customer).filter(Boolean))]}
+function purchase(db,i,q){
+ const r=db.items[i]
+ if(!r?.supplier||!Number.isInteger(q)||q<1||q>999999)return null
+ const next=structuredClone(db)
+ ;(next.purchases??=[]).unshift({i,q,name:label(r),supplier:r.supplier,cost:r.cost*q,date:Date.now()})
+ return next
+}
+function receive(db,id){
+ const next=structuredClone(db),p=next.purchases?.[id]
+ if(!p||p.received||next.items[p.i].stock+p.q>999999)return null
+ next.items[p.i].stock+=p.q
+ p.received=Date.now()
+ return next
+}
+function purchasePanel(){
+ const options=data.items.map((r,i)=>r.supplier?'<option value="'+i+'">'+escapeText(r.supplier+' · '+label(r))+'</option>':'').join('')
+ return '<section><h2>Compras a proveedores</h2>'+(options?'<form id="purchase" class="line"><select aria-label="Variante" name="variant">'+options+'</select><label>Unidades<input type="number" name="qty" value="1" min="1" max="999999" required></label><button>Registrar pedido</button></form>':'Asigna un proveedor a una variante desde Inventario.')+
+ (data.purchases||[]).map((p,i)=>'<div class="line"><div>'+escapeText(p.supplier+' · '+p.name)+' × '+p.q+' · '+money(p.cost)+'</div>'+(p.received?'Recibido '+new Date(p.received).toLocaleDateString('es-ES'):'<button data-receive="'+i+'">Recibir</button>')+'</div>').join('')+'</section>'
+}
 function directory(){
  if(page===5)view.innerHTML=(clientFilter?'<button class="light" data-clients>← Todos los clientes</button>':'')+(customers().filter(n=>!clientFilter||clientFilter===n).map(n=>{
  const orders=data.sales.filter(s=>s.customer===n)
  const id=conversations().findIndex(c=>c.name===n)
- return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${clientFilter?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+data.sales.indexOf(s)+'">'+orderNo(data.sales.indexOf(s))+' · '+(s.status||'Entregado')+'</button> '+escapeText(s.name)+' × '+(s.quantity||1)+' · '+money(s.price)+'</p>').join('')}</details></section>`
+ return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${clientFilter?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+data.sales.indexOf(s)+'">'+orderNo(data.sales.indexOf(s))+' · '+escapeText(s.status||'Entregado')+'</button> '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
  }).join('')||'Añade un cliente al registrar una venta.')
  if(page===6){
- view.innerHTML='<form class="line" id="vendor"><label>Proveedor<input name="vendorName" required maxlength="60"></label><label>Correo<input type="email" name="email" maxlength="120"></label><button>Añadir proveedor</button></form>'+data.suppliers.map(v=>{
+ view.innerHTML=purchasePanel()+'<form class="line" id="vendor"><label>Proveedor<input name="vendorName" required maxlength="60"></label><label>Correo<input type="email" name="email" maxlength="120"></label><button>Añadir proveedor</button></form>'+data.suppliers.map(v=>{
  const list=data.items.filter(r=>r.supplier===v.name)
  return `<section><h2>${escapeText(v.name)}</h2>${escapeText(v.email)}<p>${list.length} variantes · ${list.reduce((t,r)=>t+r.stock,0)} unidades · ${list.filter(r=>r.stock<=2).length} por reponer</p><details><summary>Ver productos</summary>${list.map(r=>'<p>'+escapeText(label(r))+' · '+r.stock+' ud.</p>').join('')}</details></section>`
  }).join('')
+ if($('#purchase'))$('#purchase').onsubmit=e=>{
+ e.preventDefault()
+ const f=e.target.elements,next=purchase(data,Number(f.variant.value),Number(f.qty.value))
+ if(next)save(next)
+ }
  $('#vendor').onsubmit=e=>{
  e.preventDefault()
  const form=new FormData(e.target),name=form.get('vendorName').trim()
@@ -45,13 +69,57 @@ function directory(){
  }
 }
 let stage=0, clientFilter='', query=''
-const orderNo=i=>'#'+String(data.sales.length-i).padStart(4,'0')
+function numberOrders(db){
+ let last=db.lastOrder||0
+ for(const s of db.sales)last=Math.max(last,s.number||0)
+ for(const s of [...db.sales].reverse())if(!s.number)s.number=++last
+ db.lastOrder=last
+}
+const orderNo=i=>'#'+String(Number(data.sales[i].number)).padStart(4,'0')
 function historyPage(){
- view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>'+ (data.sales.map((s,i)=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${escapeText(s.name)} × ${s.quantity||1}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${i}">Pedido ${orderNo(i)}</button></div>`).join('')||'Aún no hay ventas.')
+ view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>'+ (data.sales.map((s,i)=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${i}">Pedido ${orderNo(i)}</button></div>`).join('')||'Aún no hay ventas.')
+}
+function orderLines(db,s){
+ if(s.lines)return s.lines
+ const i=db.items.findIndex(r=>label(r)===s.name),quantity=s.quantity||1
+ return [{i,name:s.name,quantity,price:s.price/quantity,cost:s.cost/quantity}]
+}
+function returnUnit(db,index,j,to=-1){
+ const next=structuredClone(db),s=next.sales[index]
+ if(!s||s.status!=='Entregado')return null
+ s.lines=orderLines(next,s)
+ const l=s.lines[j],r=next.items[l?.i]
+ if(!r||!l.quantity)return null
+ if(to!==-1){
+ const target=next.items[to]
+ if(!target?.stock||target.product!==r.product||target.color!==r.color||target.size===r.size||target.price!==l.price)return null
+ target.stock--;s.cost+=target.cost-l.cost
+ s.lines.push({i:to,name:label(target),quantity:1,price:l.price,cost:target.cost})
+ }else{
+ const gross=s.lines.reduce((t,line)=>t+line.price*line.quantity,0)
+ const refund=s.quantity===1?s.price:gross?Math.round(s.price*l.price/gross):0
+ s.refunded=(s.refunded||0)+refund
+ s.price-=refund;s.cost-=l.cost;s.quantity--
+ }
+ r.stock++;l.quantity--
+ ;(s.returns??=[]).push({date:Date.now(),from:l.name,to:to===-1?'Devolución':label(next.items[to])})
+ s.name=s.lines.filter(x=>x.quantity).map(x=>x.name).join(' / ')||s.name
+ return next
+}
+function afterSales(s,index){
+ if(s.status!=='Entregado')return ''
+ const rows=orderLines(data,s).map((l,j)=>{
+ const r=data.items[l.i]
+ if(!r||!l.quantity)return ''
+ const controls=data.items.map((t,k)=>t.stock&&t.product===r.product&&t.color===r.color&&t.size!==r.size&&t.price===l.price?
+ '<button class="light" data-return="'+index+','+j+','+k+'">Cambiar a '+escapeText(t.size)+'</button>':'').join('')
+ return '<p>'+escapeText(l.name)+'</p><button class="light" data-return="'+index+','+j+',-1">Devolver 1 ud.</button> '+controls
+ }).join('')
+ return '<details><summary>Devoluciones y cambios</summary>'+rows+(s.returns||[]).map(r=>'<p>'+new Date(r.date).toLocaleDateString('es-ES')+' · '+escapeText(r.from)+' → '+escapeText(r.to)+'</p>').join('')+'</details>'
 }
 function orderList(){
  const list=data.sales.map((s,i)=>{
- const state=s.status||'Entregado',pos=statuses.indexOf(state)
+ const state=statuses.includes(s.status)?s.status:'Entregado',pos=statuses.indexOf(state)
  if(stage&&stage!==pos+1)return ''
  if(!norm([orderNo(i),s.customer,s.name].join(' ')).includes(norm(query)))return ''
  const timeline=statuses.map((st,j)=>{
@@ -60,9 +128,9 @@ function orderList(){
  }).join('')
  return `<section class="ticket"><div class="tools"><b>Pedido ${orderNo(i)}</b><span class="badge state${pos}">${state}</span></div>
  ${s.customer?'<button class="buyer" data-customer="'+i+'">'+escapeText(s.customer)+' →</button>':'<button class="light" data-assign="'+i+'">Asignar cliente</button>'}
- <div class="tools"><span>${escapeText(s.name)} × ${s.quantity||1}</span><b>${money(s.price)}</b></div>
+ <div class="tools"><span>${receipt(s)}</span><b>${money(s.price)}</b></div>
  <div class="tools"><details><summary>Seguimiento · ${new Date(s.date).toLocaleDateString('es-ES')}</summary><ul>${timeline}</ul></details>
- ${pos<2&&s.customer?'<button data-advance="'+i+'">Marcar '+statuses[pos+1].toLowerCase()+'</button>':''}</div></section>`
+ ${pos<2&&s.customer?'<button data-advance="'+i+'">Marcar '+statuses[pos+1].toLowerCase()+'</button>':''}</div>${afterSales(s,i)}</section>`
  }).join('')
  $('#tickets').innerHTML=list||'<p>No hay pedidos con estos filtros.</p>'
 }
@@ -81,16 +149,55 @@ function sample(second){
  ]}
 }
 let page=0,data,raw,index
+let cloud=null,writing=false
+async function api(path,body,token=cloud?.token){
+ const res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
+ if(!res.ok)throw Error('Operación no disponible')
+ return res.json()
+}
+$('#loginBtn').onclick=()=>{
+ if(cloud){location.reload();return}
+ if(location.protocol==='file:')return alert('Abre Iniciar.cmd para usar el servidor.')
+ $('#auth').showModal()
+}
+$('#signin').onsubmit=async e=>{
+ e.preventDefault()
+ const form=e.target
+ try{
+ const result=await api('login',Object.fromEntries(new FormData(form)))
+ form.reset();$('#auth').close()
+ cloud=result;data=result.state;page=0;selected=-1;filter=stage=0;clientFilter=query=''
+ $('#shop').hidden=true
+ $('#loginBtn').textContent='Salir'
+ $('#context').textContent=result.name+' · Piloto'
+ refreshMessages()
+ render()
+ }catch{alert('Comprueba la configuración de Supabase, tu cuenta y la tienda asignada.')}
+}
+async function cloudSave(next){
+ if(writing){alert('Hay un guardado en curso. Espera a que termine.');return}
+ writing=true
+ document.body.inert=true
+ try{
+ const result=await api('save',{expected:cloud.revision,payload:next})
+ cloud.revision=result.revision;data=next;render()
+ }catch{alert('No se pudo confirmar el guardado. Vuelve a entrar y comprueba el historial antes de repetir.')}
+ finally{writing=false;document.body.inert=false}
+}
 function load(){
+ if(cloud)return
  try{
  raw=localStorage.getItem(key())
  data=raw===null?($('#shop').selectedIndex===2?seed():sample($('#shop').selectedIndex)):JSON.parse(raw)
  data.suppliers??=[]
- if(raw===null&&$('#shop').selectedIndex===2){raw=JSON.stringify(data);localStorage.setItem(key(),raw)}
+ const migrate=data.sales.some(s=>!s.number)
+ numberOrders(data)
+ if(migrate||raw===null&&$('#shop').selectedIndex===2){raw=JSON.stringify(data);localStorage.setItem(key(),raw)}
  render()
  }catch{view.textContent='No se pueden leer los datos. Abre la app desde el inicio local y permite el almacenamiento.'}
 }
 function save(next){
+ if(cloud)return cloudSave(next)
  try{
  if(localStorage.getItem(key())!==raw){load();alert('Los datos han cambiado. Revisa la tienda y vuelve a intentarlo.');return}
  const value=JSON.stringify(next)
@@ -98,17 +205,123 @@ function save(next){
  raw=value;data=next;render()
  }catch{alert('No se pudo guardar. Comprueba el espacio y los permisos del navegador.')}
 }
-function sale(db,i,quantity=1,customer=""){
- const r=db.items[i]
- if(!r||!Number.isInteger(quantity)||quantity<1||r.stock<quantity)return null
- const next=structuredClone(db)
- next.items[i].stock-=quantity
- next.sales.unshift({name:label(r),quantity,customer:customer.trim(),status:statuses[0],price:r.price*quantity,cost:r.cost*quantity,date:Date.now()})
+function sale(db,i,quantity=1,customer=''){
+ return checkout(db,[{i:Number(i),quantity}],customer,0,'Tarjeta')
+}
+function checkout(db,basket,customer,discount,payment){
+ if(!['Tarjeta','Bizum','Efectivo','Transferencia','Sin especificar'].includes(payment)||!basket.length||!Number.isSafeInteger(discount)||discount<0)return null
+ const next=structuredClone(db), lines=[]
+ let price=0,cost=0,quantity=0
+ for(const {i,quantity:q} of basket){
+ const r=next.items[i]
+ if(!r||!Number.isInteger(q)||q<1||q>r.stock)return null
+ r.stock-=q;quantity+=q;price+=q*r.price;cost+=q*r.cost
+ lines.push({i,name:label(r),quantity:q,price:r.price,cost:r.cost})
+ }
+ if(discount>price)return null
+ numberOrders(next)
+ next.sales.unshift({number:++next.lastOrder,lines,name:lines.map(l=>l.name).join(' / '),quantity,customer:customer.trim(),status:statuses[0],price:price-discount,cost,discount,payment,date:Date.now()})
  return next
 }
+function receipt(s){
+ return (s.refunded?'Devuelto: '+money(s.refunded)+'<br>':'')+(s.lines||[s]).map(l=>escapeText(l.name)+' × '+(l.quantity||1)).join('<br>')+
+ (s.payment?'<br><small>'+escapeText(s.payment)+(s.discount?' · Descuento '+money(s.discount):'')+'</small>':'')
+}
+function showCart(first){
+ const form=$('#checkout'),more=$('#more'),cart=$('#cart'),basket=[{i:Number(first),quantity:1}]
+ form.reset()
+ $('#buyers').innerHTML=customers().map(n=>'<option>'+escapeText(n)+'</option>').join('')
+ const discount=()=>Math.round(100*Number(form.elements.discount.value))
+ function total(){
+ const sum=basket.reduce((v,l)=>v+data.items[l.i].price*l.quantity,0)
+ $('#amount').textContent='Subtotal '+money(sum)+' · Total '+money(sum-discount())
+ form.elements.discount.max=sum/100
+ }
+ function paint(){
+ cart.innerHTML=basket.map(({i,quantity},j)=>`<div class="line"><div>${escapeText(label(data.items[i]))}<br>${money(data.items[i].price)}</div><input aria-label="Unidades" style="width:76px" required type="number" min="1" max="${data.items[i].stock}" value="${quantity}" data-q="${j}"><button type="button" class="light" data-remove="${j}" aria-label="Quitar">×</button></div>`).join('')
+ more.innerHTML='<option value="">+ Añadir producto</option>'+data.items.map((r,i)=>r.stock&&!basket.some(b=>b.i===i)?'<option value="'+i+'">'+escapeText(label(r))+'</option>':'').join('')
+ total()
+ }
+ more.onchange=()=>{if(more.value!==''){basket.push({i:Number(more.value),quantity:1});paint()}}
+ cart.oninput=e=>{basket[e.target.dataset.q].quantity=Number(e.target.value);total()}
+ cart.onclick=e=>{if('remove' in e.target.dataset){basket.splice(Number(e.target.dataset.remove),1);paint()}}
+ form.elements.discount.oninput=total
+ form.onsubmit=e=>{
+ e.preventDefault()
+ const customer=form.elements.customer.value.trim()
+ if(!customer)return alert('Indica el cliente.')
+ const next=checkout(data,basket,customer,discount(),form.elements.payment.value)
+ if(!next)return alert('Revisa productos, cantidades y descuento.')
+ $('#order').close();save(next)
+ }
+ paint();$('#order').showModal()
+}
+function countStock(db,i,value,reason){
+ if(!db.items[i]||!Number.isInteger(value)||value<0||value>999999||!reason?.trim())return null
+ const next=structuredClone(db),item=next.items[i]
+ ;(next.adjustments??=[]).unshift({date:Date.now(),name:label(item),before:item.stock,value,reason:reason.trim()})
+ item.stock=value
+ return next
+}
+function countPanel(){
+ return '<details><summary>Recuento de unidades disponibles y ajustes</summary><form id="countStock" class="line"><select name="variant" required aria-label="Variante">'+data.items.map((r,i)=>'<option value="'+i+'">'+escapeText(label(r))+' · '+r.stock+' disponibles</option>').join('')+'</select><label>Recuento sin reservas<input required name="counted" min="0" max="999999" type="number"></label><label>Motivo<input required name="reason" maxlength="140"></label><button>Ajustar</button></form>'+
+ (data.adjustments||[]).map(a=>'<p>'+new Date(a.date).toLocaleString('es-ES')+' · '+escapeText(a.name)+' · '+a.before+' → '+a.value+' · '+escapeText(a.reason)+'</p>').join('')+'</details>'
+}
+function hold(db,i,customer){
+ if(!db.items[i]||!customer?.trim())return null
+ const next=structuredClone(db),r=next.items[i],waiting=r.stock===0
+ if(!waiting)r.stock--
+ ;(next.holds??=[]).push({i,customer:customer.trim(),waiting,date:Date.now()})
+ return next
+}
+function finishHold(db,id,op){
+ const next=structuredClone(db),h=next.holds?.[id]
+ if(!h)return null
+ const r=next.items[h.i]
+ if(op==='reserve'){
+ if(!h.waiting||!r.stock)return null
+ h.waiting=false;r.stock--;return next
+ }
+ next.holds.splice(id,1)
+ if(!h.waiting)r.stock++
+ return op==='sell'&&!h.waiting?checkout(next,[{i:h.i,quantity:1}],h.customer,0,'Sin especificar'):next
+}
+function holdPanel(){
+ const holds=data.holds||[]
+ return `<details><summary>Reservas y lista de espera · ${holds.length}</summary>${holds.map((h,j)=>{
+ const r=data.items[h.i]
+ return `<div class="line"><div>${escapeText(h.customer)} · ${escapeText(label(r))}<br>${h.waiting?'En espera':'1 ud. reservada'}</div>
+ ${h.waiting?(r.stock?'<button data-reserve="'+j+'">Reservar</button>':''):'<button data-collect="'+j+'">Vender reserva</button>'}
+ <button class="light" data-release="${j}">Cancelar</button></div>`
+ }).join('')}</details>`
+}
+function photoTag(r){
+ return /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(r.photo)?'<img class="productPhoto" alt="Foto del producto" src="'+r.photo+'">':''
+}
+async function resizePhoto(file){
+ if(!file||file.size>10000000)throw Error('photo')
+ const img=await createImageBitmap(file)
+ const ratio=Math.min(1,420/Math.max(img.width,img.height)),canvas=document.createElement('canvas')
+ canvas.width=Math.round(img.width*ratio);canvas.height=Math.round(img.height*ratio)
+ canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close()
+ return canvas.toDataURL('image/jpeg',.72)
+}
+async function shareItem(r){
+ const text=label(r)+' · '+money(r.price)+(r.stock?' · Disponible':' · Agotado')
+ const payload={text}
+ if(photoTag(r)){
+ const bytes=Uint8Array.from(atob(r.photo.split(',')[1]),ch=>ch.charCodeAt(0))
+ payload.files=[new File([bytes],'producto.jpg',{type:'image/jpeg'})]
+ }
+ try{
+ if(navigator.share&&(!payload.files||navigator.canShare?.(payload)))return await navigator.share(payload)
+ if(payload.files){const a=document.createElement('a');a.download='producto.jpg';a.href=r.photo;a.click()}
+ prompt('Copia la ficha para WhatsApp o Instagram. Si hay foto, adjunta el archivo descargado.',text)
+ }catch(err){if(err.name!=='AbortError')prompt('Copia la ficha',text)}
+}
 function row(r,i){
- return '<div class="line"><div><b>'+escapeText(label(r))+'</b><br>'+money(r.price)+' · <span class="'+(r.stock<=2?'low':'')+'">'+r.stock+' ud.</span></div>'+
- (page===1?'<button class="light" data-edit="'+i+'">Editar</button>':'')+
+ return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(label(r))+'</b><br>'+money(r.price)+' · <span class="'+(r.stock<=2?'low':'')+'">'+r.stock+' ud.</span></div>'+
+ (page===1?'<button class="light" data-hold="'+i+'">'+(r.stock?'Reservar':'Lista de espera')+'</button><button class="light" data-share="'+i+'">Compartir</button><button class="light" data-edit="'+i+'">Editar</button>':'')+
  '<button data-sell="'+i+'" '+(r.stock?'':'disabled')+'>'+(r.stock?'Vender':'Agotado')+'</button></div>'
 }
 const paths=['M3 10 12 3l9 7v11h-7v-7h-4v7H3Z','M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10','M3 3h3l3 13h10l3-9H7M10 20h1m7 0h1','M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z','M4 4h16v13H9l-5 4ZM8 9h8m-8 4h5']
@@ -125,20 +338,22 @@ contacts.push(clients.map((n,i)=>[n,1+i%2,['¿Tenéis la camiseta negra en M?','
 let selected=-1,filter=0
 const chatKey=()=>key()+'.chats'
 function conversations(){
+ if(cloud)return (cloud.chats||[]).map(c=>({...c,human:data.handoffs?.[c.ch+':'+c.peer]}))
  const saved=JSON.parse(localStorage.getItem(chatKey())||'{}')
  return contacts[$('#shop').selectedIndex].map(([name,ch,msg],id)=>({name,ch,msg,id,read:id===3||id>6,replies:[],...saved[id]}))
 }
 function chatList(list){
- return list.map(c=>`<button class="contact ${selected===c.id&&page===4?'chosen':''}" data-chat="${c.id}"><span class="avatar ch${c.ch}">${c.name.split(' ').map(s=>s[0]).join('')}</span><span class="preview"><b>${c.name}</b> <em class="ch${c.ch}">${channels[c.ch]}</em><span>${escapeText(c.replies.length?'Tú: '+c.replies.at(-1):c.msg)}</span></span>${c.read?'':'<i aria-label="Sin leer"></i>'}</button>`).join('')
+ return list.map(c=>`<button class="contact ${selected===c.id&&page===4?'chosen':''}" data-chat="${c.id}"><span class="avatar ch${c.ch}">${escapeText(c.name.slice(0,2))}</span><span class="preview"><b>${escapeText(c.name)}</b> <em class="ch${c.ch}">${channels[c.ch]}</em><span>${c.human?"Atención humana · ":""}${escapeText(c.replies.length?'Tú: '+c.replies.at(-1):c.msg)}</span></span>${c.read?'':'<i aria-label="Sin leer"></i>'}</button>`).join('')
 }
 function inbox(){
  const list=conversations(), c=list[selected]
- view.innerHTML=`<p class="notice">Demo · Las respuestas se guardan en este navegador. No se envían a Meta.</p>
+ view.innerHTML=`${cloud?'<button data-refresh>Actualizar mensajes</button>'+ (data.requests||[]).map(r=>'<p class="notice">Revisión humana · '+escapeText(r.question)+'</p>').join(''):'<p class="notice">Demo · No se envían mensajes a Meta.</p>'}
  <div class="inbox ${c?'opened':''}"><section class="people"><div class="filters">${channels.map((name,i)=>`<button class="${filter===i?'accent':'light'}" data-channel="${i}">${name}</button>`).join('')}</div>
  ${chatList(list.filter(x=>!filter||x.ch===filter))}</section>
- <section class="thread">${c?`<div class="tools"><button class="light" data-back>← Lista</button><b>${c.name}</b><em class="ch${c.ch}">${channels[c.ch]}</em></div>
- <div class="messages"><p>${c.msg}</p>${c.replies.map(r=>'<p class="mine">'+escapeText(r)+'</p>').join('')}</div>
- <form id="respond"><input required maxlength="600" aria-label="Respuesta de prueba" placeholder="Escribe una respuesta…"><button>Simular envío</button></form>`:'<h2>Selecciona una conversación</h2><p>Aquí verás los mensajes del cliente.</p>'}</section></div>`
+ <section class="thread">${c?`<div class="tools"><button class="light" data-back>← Lista</button><b>${escapeText(c.name)}</b><em class="ch${c.ch}">${channels[c.ch]}</em></div>
+ <button class="light" data-human>${c.human?'Cerrar derivación':'Derivar a una persona'}</button>
+ <div class="messages">${c.thread?c.thread.map(r=>'<p class="'+(r.mine?'mine':'')+'">'+escapeText(r.body)+'</p>').join(''):'<p>'+escapeText(c.msg)+'</p>'}${c.replies.map(r=>'<p class="mine">'+escapeText(r)+'</p>').join('')}</div>
+ <form id="respond"><input required maxlength="600" aria-label="Respuesta de prueba" placeholder="Escribe una respuesta…"><button>${cloud?'Enviar':'Simular envío'}</button></form>`:'<h2>Selecciona una conversación</h2><p>Aquí verás los mensajes del cliente.</p>'}</section></div>`
  if(c){
  const log=$('.messages')
  log.scrollTop=log.scrollHeight
@@ -150,14 +365,36 @@ function inbox(){
  }
  }
 }
-function updateChat(id,msg){
+async function refreshMessages(chat,msg){
+ const session=cloud
+ try{
+ const list=await api(msg?'send':'chats',msg?{peer:chat.peer,ch:chat.ch,text:msg}:{})
+ if(session!==cloud)return
+ cloud.chats=list
+ selected=chat?list.findIndex(c=>c.peer===chat.peer&&c.ch===chat.ch):-1
+ render()
+ }catch{alert('No se pudo confirmar la operación. Actualiza antes de volver a enviar.')}
+}
+function updateChat(id,msg,toggle=false){
  const chats=conversations()
+ if(cloud){
+ const c=chats[id]
+ if(toggle){const next=structuredClone(data);next.handoffs??={};next.handoffs[c.ch+':'+c.peer]=!c.human;return cloudSave(next)}
+ if(msg){if(confirm('¿Enviar la respuesta a '+c.peer+'?'))refreshMessages(c,msg);return}
+ cloud.chats[id].read=true;selected=id;page=4;render();return
+ }
+ if(toggle)chats[id].human=!chats[id].human
  chats[id].read=true
  if(msg)chats[id].replies.push(msg)
  try{localStorage.setItem(chatKey(),JSON.stringify(chats))}catch{alert('No se pudo guardar la conversación.');return}
  selected=id;page=4;render()
 }
 let days=7, mode='price'
+function resetDemo(){
+ if(cloud||!confirm('¿Restablecer solo la tienda de prueba seleccionada? Se perderán sus cambios y mensajes locales.'))return
+ localStorage.removeItem(key());localStorage.removeItem(chatKey())
+ selected=-1;filter=stage=0;clientFilter=query='';page=0;load()
+}
 function dashboard(items,sales,rows){
  const now=new Date()
  const day=i=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+i)
@@ -169,9 +406,9 @@ function dashboard(items,sales,rows){
  for(const s of sales){
  const p=byDate.get(new Date(s.date).toDateString())
  if(!p)continue
- p.price+=s.price;p.profit+=s.price-s.cost;p.count++;p.units+=s.quantity||1
+ p.price+=s.price;p.profit+=s.price-s.cost;if(s.quantity!==0)p.count++;p.units+=s.quantity??1
  if(p.date<points[0].date)continue
- top.set(s.name,(top.get(s.name)||0)+(s.quantity||1))
+ for(const l of s.lines||[s])if(l.quantity!==0)top.set(l.name,(top.get(l.name)||0)+(l.quantity||1))
  }
  const total=k=>points.reduce((a,p)=>a+p[k],0)
  const metrics=[['Ingresos',money(total('price'))],['Margen bruto',money(total('profit'))],['Ventas',total('count')],['Venta media',money(total('count')?Math.round(total('price')/total('count')):0)]]
@@ -207,7 +444,7 @@ function dashboard(items,sales,rows){
  const best=points.reduce((best,p)=>p.price>best.price?p:best)
  const select=(options,current)=>options.map(([k,t])=>`<option value="${k}" ${k===current?'selected':''}>${t}</option>`).join('')
  view.innerHTML=`
- <div class="tools"><b>Resumen de ventas</b>
+ <div class="tools"><b>${cloud?'Resumen de ventas':'Ventas de demostración'}</b>${cloud?'':'<button class="light" data-reset>Restablecer demo</button>'}
  <select id="days" aria-label="Periodo">${select([[7,'7 días'],[14,'14 días'],[30,'30 días']],days)}</select></div>
 
  <div class="grid summary">${metrics.map(([k,v],i)=>`<article>${k}<strong>${v}</strong><span>${change(i)}</span>${spark(i)}</article>`).join('')}</div>
@@ -228,6 +465,7 @@ function dashboard(items,sales,rows){
  $('.bars').onclick=e=>{const btn=e.target.closest('button');if(btn)$('#detail').textContent=btn.title}
 }
 function render(){
+ if(!data)return
  tabs.forEach((t,i)=>t.className=i===page?'active':'')
  $('#title').textContent=['Resumen','Inventario','Ventas','Asistente de prueba','Mensajes','Clientes','Proveedores','Pedidos'][page]
  const unread=conversations().filter(c=>!c.read).length
@@ -237,28 +475,96 @@ function render(){
  const rows=items.map(row)
 
  if(page===0)dashboard(items,sales,rows)
- if(page===1)view.innerHTML='<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div><h2>'+items.length+' variantes</h2>'+rows.join('')
+ if(page===1)view.innerHTML='<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel()+'<h2>'+items.length+' variantes</h2><input id="findItem" type="search" placeholder="Buscar por producto, talla, color o proveedor" aria-label="Buscar inventario"><div id="variants">'+rows.join('')+'</div>'
+ if(page===1)$('#findItem').oninput=e=>{
+ const words=norm(e.target.value).split(' ')
+ $('#variants').innerHTML=rows.filter((_,i)=>words.every(w=>norm(label(items[i])+' '+(items[i].supplier||'')).includes(w))).join('')||'Sin coincidencias'
+ }
+ if(page===1)$('#countStock').onsubmit=e=>{
+ e.preventDefault()
+ const f=e.target.elements,i=Number(f.variant.value),value=Number(f.counted.value)
+ const next=countStock(data,i,value,f.reason.value)
+ if(next&&confirm('¿Ajustar de '+data.items[i].stock+' a '+value+' unidades disponibles?'))save(next)
+ }
  if(page===2)historyPage()
  if(page===7)orderPage()
  if(page===5||page===6)directory()
  if(page===3){
  view.innerHTML='<form id="query"><label>Producto, color y talla<input required value="¿Queda camiseta negra en talla M?"></label><button>Consultar</button></form><p class="line" id="reply" role="status"></p><p>Simulación por palabras clave. Sin IA ni envío de mensajes.</p>'
- $('#query').onsubmit=e=>{e.preventDefault();$('#reply').textContent=answer(items,$('#query input').value)}
- $('#query').requestSubmit()
+ if(cloud){
+ const policies={envios:'Envíos',devoluciones:'Devoluciones y cambios',horarios:'Horarios',recogida:'Recogida'}
+ view.insertAdjacentHTML('beforeend','<details><summary>Políticas de la tienda</summary><form id="policies">'+Object.entries(policies).map(([id,title])=>'<label>'+title+'<textarea name="'+id+'" maxlength="1000">'+escapeText(data.policies?.[id]||'')+'</textarea></label>').join('')+'<button>Guardar políticas</button></form></details>')
+ $('#policies').onsubmit=e=>{e.preventDefault();save({...data,policies:Object.fromEntries(new FormData(e.target))})}
+ $('#query input').value=''
+ $('#reply').nextElementSibling.textContent='Consulta interna · Solo para personal autorizado. No introduzcas datos personales.'
+ }else $('#reply').textContent=answer(items,$('#query input').value)
+ $('#query').onsubmit=async e=>{
+ e.preventDefault()
+ const q=$('#query input').value,out=$('#reply'),session=cloud
+ if(!cloud){out.textContent=answer(items,q);return}
+ out.textContent='Consultando…'
+ try{
+ const result=await api('ask',{question:q})
+ if(session!==cloud||!out.isConnected)return
+ out.textContent='Asistente automatizado · '+result.text
+ if(result.handoff){
+ const next=structuredClone(data)
+ ;(next.requests??=[]).unshift({question:q,date:Date.now()})
+ await cloudSave(next)
+ if(data===next&&page===3)$('#reply').textContent='No puedo confirmarlo. Consulta guardada en Mensajes para revisión humana.'
+ }else if(Number.isInteger(result.draft)){
+ const button=document.createElement('button')
+ button.textContent='Revisar borrador';button.onclick=()=>showCart(result.draft);out.append(button)
+ }
+ }catch{out.textContent='No puedo confirmar ese dato. Consulta al personal.'}
+ }
  }
 }
 function answer(items,q){
+ if(/persona|humano|agente|empleado/i.test(q))return 'Soy el asistente automatizado. En la demo no hay agentes conectados.'
  const clean=s=>norm(s.replace(/[¿?¡!,]/g,' '))
  const text=clean(q).replace(/^(queda |quedan |hay |tienes )/,'').replace(' en talla ',' ').replace(' talla ',' ')
- const hits=items.filter(r=>clean([r.product,r.color,r.size].join(' '))===text)
+ const hits=items.filter(r=>clean([r.product,r.color,r.size].join(' '))===text||[r.product,r.color,r.size].every(v=>clean(v).split(' ').every(w=>text.split(' ').includes(w))))
  const r=hits[0]
- return 'Soy el asistente automatizado. '+(hits.length===1?label(r)+': '+(r.stock?r.stock+' ud.':'agotado')+' · '+money(r.price):'No puedo confirmarlo. Indica producto, color y talla o consulta al personal.')
+ return 'Soy el asistente automatizado. '+(hits.length===1&&!/descuento|envío|plazo|devolución/i.test(q)?label(r)+': '+(r.stock?r.stock+' ud.':'agotado')+' · '+money(r.price):'No puedo confirmarlo. Indica producto, color y talla o consulta al personal.')
 }
 view.onclick=e=>{
  const action=e.target.closest?.('button')?.dataset||{}
+ if('reset' in action)return resetDemo()
+ if('receive' in action){
+ const next=receive(data,Number(action.receive))
+ if(next&&confirm('¿Confirmar recepción completa y sumar unidades al inventario?'))save(next)
+ else if(!next)alert('Comprueba las cantidades y si ya se recibió el pedido.')
+ return
+ }
+ if('return' in action){
+ const [i,j,k]=action.return.split(',').map(Number)
+ const next=returnUnit(data,i,j,k)
+ if(next&&confirm(k===-1?'Registrar devolución de '+money(data.sales[i].price-next.sales[i].price)+' y reponer 1 unidad. El reembolso se hace aparte.':'¿Confirmar cambio de talla?'))save(next)
+ return
+ }
+ if('hold' in action){
+ const next=hold(data,Number(action.hold),prompt('Nombre del cliente para una unidad'))
+ if(next)save(next)
+ return
+ }
+ for(const [key,op] of [['release','cancel'],['reserve','reserve'],['collect','sell']]){
+ if(key in action){
+ const id=Number(action[key])
+ if(op==='sell'){
+ const h=data.holds[id],r=data.items[h.i]
+ const payment=prompt('Cobrar '+money(r.price)+' · Escribe Tarjeta, Efectivo, Bizum o Transferencia')
+ if(!['Tarjeta','Efectivo','Bizum','Transferencia'].includes(payment))return
+ const next=finishHold(data,id,op);next.sales[0].payment=payment;save(next);return
+ }
+ const next=finishHold(data,id,op)
+ if(next)save(next);return
+ }
+ }
+ if('share' in action)return shareItem(data.items[action.share])
  if('export' in action){
    load()
-   const shop=$('#shop').selectedOptions[0].textContent
+   const shop=cloud?.name||$('#shop').selectedOptions[0].textContent
    const date=new Date().toLocaleDateString('sv-SE')
    const a=document.createElement('a')
    a.href=URL.createObjectURL(inventoryBook(data.items,shop,date))
@@ -267,6 +573,8 @@ view.onclick=e=>{
    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
    return
  }
+ if('refresh' in action){refreshMessages();return}
+ if('human' in action){updateChat(selected,null,true);return}
  if('all' in action){filter=0;selected=-1;tabs[4].click();return}
  if('channel' in action){filter=Number(action.channel);selected=-1;render();return}
  if('back' in action){selected=-1;render();return}
@@ -286,38 +594,28 @@ view.onclick=e=>{
  return
  }
  const {edit,sell}=e.target.dataset
- if(sell!==undefined){
- const r=data.items[sell]
- const form=$('#checkout'),qty=form.elements.quantity
- form.reset();qty.max=r.stock
- $('#productName').textContent=label(r)
- $('#buyers').innerHTML=customers().map(n=>'<option>'+escapeText(n)+'</option>').join('')
- qty.oninput=()=>$('#amount').textContent='Total: '+money(Number(qty.value)*r.price)
- qty.oninput()
- form.onsubmit=event=>{
- event.preventDefault()
- if(!form.elements.customer.value.trim())return alert('Indica el cliente del pedido.')
- const next=sale(data,sell,Number(qty.value),form.elements.customer.value)
- if(!next)return alert('Cantidad no disponible.')
- $('#order').close();save(next)
- }
- $('#order').showModal()
- }
+ if(sell!==undefined)showCart(sell)
  if(edit!==undefined){
  editor.elements.supplier.innerHTML='<option value="">Sin asignar</option>'+data.suppliers.map(v=>'<option>'+escapeText(v.name)+'</option>').join('')
  index=Number(edit);editor.reset();$('#error').textContent=''
  $('#heading').textContent=index<0?'Añadir variante':'Editar variante'
- if(index>=0)for(const [k,v] of Object.entries(data.items[index]))editor.elements[k].value=['price','cost'].includes(k)?v/100:v
+ if(index>=0)for(const [k,v] of Object.entries(data.items[index]))if(editor.elements[k])editor.elements[k].value=['price','cost'].includes(k)?v/100:v
  $('dialog').showModal()
  }
 }
-editor.onsubmit=e=>{
+editor.onsubmit=async e=>{
  e.preventDefault()
  const r=Object.fromEntries(new FormData(editor))
  for(const k of ['product','color','size']){r[k]=r[k].trim();if(!r[k])return $('#error').textContent='Completa los campos.'}
  if(data.items.some((x,i)=>i!==index&&norm(label(x))===norm(label(r))))return $('#error').textContent='Esta variante ya existe.'
  r.cost=Math.round(r.cost*100);r.price=Math.round(r.price*100);r.stock=Number(r.stock)
- const next=structuredClone(data)
+ const photo=$('#photoFile').files[0]
+ if(index>=0&&data.items[index].photo)r.photo=data.items[index].photo
+ if(photo){
+ try{r.photo=await resizePhoto(photo)}catch{return $('#error').textContent='Usa una imagen válida de menos de 10 MB.'}
+ }
+ if(!$('#editor').closest('dialog').open)return
+ const next=index>=0&&r.stock!==data.items[index].stock?countStock(data,index,r.stock,'Edición de variante'):structuredClone(data)
  next.items[index<0?next.items.length:index]=r
  $('dialog').close();save(next)
 }

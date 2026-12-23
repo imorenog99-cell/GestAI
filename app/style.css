@@ -85,3 +85,13 @@ nav button:nth-child(8){order:0}
 
 
 
+
+.productPhoto{width:64px;height:76px;object-fit:cover}
+#more,#checkout select,#editor select{width:100%;margin:8px 0}
+#reply{white-space:pre-line}
+.ticket .tools span{overflow-wrap:anywhere;max-width:100%}
+textarea{display:block;width:100%;min-height:80px;margin:6px 0 16px;font:inherit}
+#variants .line>div{min-width:min(100%,170px)}
+#countStock select,#purchase select{margin:0;max-width:100%}
+#countStock label,#purchase label{min-width:0}
+#loginBtn{font-size:13px;margin:0 12px 8px 0}
