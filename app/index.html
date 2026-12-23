@@ -2,15 +2,16 @@
 <html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#142f31"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
 <title>APP Gestión</title><link rel="stylesheet" href="style.css">
-<body><header><img src="icon-192.png" width="40" alt="">APP Gestión<select id="shop" aria-label="Tienda"><option>Lino Studio</option><option>Distrito Sur</option></select></header>
+<body><header><img src="icon-192.png" width="40" alt="">APP Gestión<select id="shop" aria-label="Tienda"><option>Lino Studio</option><option>Distrito Sur</option><option selected>Moda Centro · Demo</option></select></header>
 <main><small>DEMO LOCAL · DATOS DE PRUEBA</small><h1 id="title"></h1>
 <div id="status" role="status"></div><div id="view"></div></main>
-<nav><button>Inicio</button><button>Inventario</button><button>Ventas</button><button>Asistente</button><button>Mensajes</button></nav>
+<nav><button>Inicio</button><button>Inventario</button><button>Ventas</button><button>Asistente</button><button>Mensajes</button><button>Clientes</button><button>Proveedores</button></nav>
 <dialog><form id="editor"><h2 id="heading"></h2>
 <label>Producto<input name="product" required maxlength="60"></label>
 <div class="grid"><label>Color<input name="color" required maxlength="24"></label><label>Talla<input name="size" required maxlength="10"></label>
 <label>Coste (€)<input name="cost" type="number" step=".01" min="0" max="999999" required></label>
 <label>Precio (€)<input name="price" type="number" step=".01" min="0" max="999999" required></label></div>
-<label>Unidades<input name="stock" type="number" min="0" max="999999" required></label>
+<label>Proveedor<select name="supplier"></select></label><label>Unidades<input name="stock" type="number" min="0" max="999999" required></label>
 <p id="error" role="alert"></p><button>Guardar</button> <button type="button" class="light" onclick="this.closest('dialog').close()">Cancelar</button></form></dialog>
+<dialog id="order"><form id="checkout"><h2 id="productName"></h2><label>Unidades<input type="number" name="quantity" min="1" value="1" required></label><label>Cliente<input name="customer" list="buyers" maxlength="100" placeholder="Venta sin identificar"></label><datalist id="buyers"></datalist><p id="amount"></p><button>Confirmar venta</button> <button class="light" type="button" onclick="this.closest('dialog').close()">Cancelar</button></form></dialog>
 <script src="excel.js"></script><script src="main.js"></script></body></html>

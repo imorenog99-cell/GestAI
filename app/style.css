@@ -57,3 +57,8 @@ nav button b{position:static;margin-left:auto}
 header{margin-bottom:20px;padding:14px 0}
 }
 @media(max-width:760px){.inbox,.panels,.panels.lower{grid-template-columns:100%;gap:0}.inbox:not(.opened) .thread,.opened .people{display:none}.filters{gap:4px}.filters button{padding:7px}.grid article{padding:12px}}
+details{margin-top:10px}summary{cursor:pointer;color:#166252}
+@media(max-width:999px){nav{overflow-x:auto;justify-content:flex-start}nav button{min-width:72px}nav button:nth-child(4),nav button:nth-child(5){order:2}}
+@media(max-width:560px){nav{display:grid;grid-template-columns:repeat(4,1fr)}nav button{min-width:0}body{padding-bottom:160px}}
+@media(min-width:1000px){nav{overflow-y:auto}}
+
