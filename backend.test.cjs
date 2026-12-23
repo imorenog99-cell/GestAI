@@ -49,3 +49,15 @@ async function webhookTest(){
  console.log('OK: firma y cuenta de destino simuladas')
 }
 webhookTest()
+const {allowed}=require('./backend.cjs')
+const local={host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173'}
+const other={host:'demo.example:8043',origin:'https://demo.example:8043'}
+const cfg={APP_ORIGIN:other.origin,APP_HOST:other.host}
+assert.ok(allowed(local,{}))
+assert.ok(allowed(other,cfg))
+assert.ok(allowed(other,{APP_ORIGIN:other.origin}))
+assert.ok(!allowed(other,{}))
+assert.ok(!allowed({...other,origin:local.origin},cfg))
+assert.ok(!allowed({...other,host:local.host},cfg))
+assert.ok(!allowed({host:other.host},cfg))
+console.log('OK: host y origen configurables')

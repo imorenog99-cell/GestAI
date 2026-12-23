@@ -41,12 +41,18 @@ async function route(path,body,token){
  if(path==='save')return {revision:await sb('/rest/v1/rpc/g_save',token,body)}
  throw Error('route')
 }
+function allowed(headers,config=env){
+ const origin=config.APP_ORIGIN||'http://127.0.0.1:4173'
+ const url=new URL(origin)
+ if(!['https:','http:'].includes(url.protocol)||origin!==url.origin)return false
+ return headers.origin===origin&&headers.host===(config.APP_HOST||url.host)
+}
 module.exports=async function handle(req,res){
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Content-Type','application/json')
  try{
  if(req.url.split('?')[0]==='/api/meta')return await meta.hook(req,res,insert)
- if(req.method!=='POST'||req.headers.host!=='127.0.0.1:4173'||req.headers.origin!=='http://127.0.0.1:4173'||req.headers['content-type']!=='application/json')throw Error('origin')
+ if(req.method!=='POST'||!allowed(req.headers,env)||req.headers['content-type']!=='application/json')throw Error('origin')
  let size=0;const chunks=[]
  for await(const chunk of req){size+=chunk.length;if(size>6000000)throw Error('size');chunks.push(chunk)}
  const body=JSON.parse(Buffer.concat(chunks).toString())
@@ -55,3 +61,4 @@ module.exports=async function handle(req,res){
  }catch{res.writeHead(400);res.end('{"error":"Operación no disponible"}')}
 }
 module.exports.route=route
+module.exports.allowed=allowed

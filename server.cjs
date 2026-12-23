@@ -9,7 +9,9 @@ const server=http.createServer((req,res)=>{
  res.writeHead(200,{'Content-Type':type[file.split('.')[1]],'Cache-Control':'no-cache'})
  res.end(fs.readFileSync(path.join(__dirname,'app',file)))
 })
-server.listen(4173,'127.0.0.1',()=>{
- console.log('http://127.0.0.1:4173/  |  Ctrl+C para cerrar')
- if(process.argv.includes('--open'))require('child_process').spawn('explorer.exe',['http://127.0.0.1:4173/'])
+const origin=process.env.APP_ORIGIN||'http://127.0.0.1:4173'
+const port=Number(process.env.PORT||new URL(origin).port||4173)
+server.listen(port,'127.0.0.1',()=>{
+ console.log(origin+'/  |  Ctrl+C para cerrar')
+ if(process.argv.includes('--open'))require('child_process').spawn('explorer.exe',[origin+'/'])
 })
