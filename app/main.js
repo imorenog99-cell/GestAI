@@ -162,12 +162,15 @@ function dashboard(items,sales,rows){
  const now=new Date()
  const day=i=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+i)
  const points=Array.from({length:days},(_,i)=>({date:day(i-days+1),price:0,profit:0,count:0}))
- const byDate=new Map(points.map(p=>[p.date.toDateString(),p]))
+ const previous=points.map((_,i)=>({date:day(i-2*days+1),price:0,profit:0,count:0,units:0}))
+ points.forEach(p=>p.units=0)
+ const byDate=new Map([...previous,...points].map(p=>[p.date.toDateString(),p]))
  const top=new Map()
  for(const s of sales){
  const p=byDate.get(new Date(s.date).toDateString())
  if(!p)continue
- p.price+=s.price;p.profit+=s.price-s.cost;p.count++
+ p.price+=s.price;p.profit+=s.price-s.cost;p.count++;p.units+=s.quantity||1
+ if(p.date<points[0].date)continue
  top.set(s.name,(top.get(s.name)||0)+(s.quantity||1))
  }
  const total=k=>points.reduce((a,p)=>a+p[k],0)
@@ -180,29 +183,48 @@ function dashboard(items,sales,rows){
  return `<button class="bar" title="${text}" aria-label="${text}" data-point="${i}"><i style="bottom:${scale(Math.min(0,v)-low)}%;height:${scale(Math.abs(v))}%;background:${v<0?'#bd5035':i===days-1?'#91c943':'#188875'}"></i></button>`
  }).join('')
  const ranked=[...top].sort((a,b)=>b[1]-a[1]).slice(0,4)
- const counts=[items.filter(r=>r.stock>2).length,items.filter(r=>r.stock>0&&r.stock<=2).length,items.filter(r=>!r.stock).length]
- const a=counts[0]*100/items.length,b=100-counts[2]*100/items.length
- const colors=['#188875','#f0b53b','#d56347']
+ const prior=k=>previous.reduce((a,p)=>a+p[k],0)
+ const average=p=>p.count?p.price/p.count:0
+ const stats=points.map(p=>[p.price,p.profit,p.count,average(p)])
+ const before=[prior('price'),prior('profit'),prior('count'),average({price:prior('price'),count:prior('count')})]
+ const after=[total('price'),total('profit'),total('count'),average({price:total('price'),count:total('count')})]
+ function change(i){
+ const a=after[i],b=before[i]
+ if(!b||i===3&&!total('count'))return 'Sin comparativa'
+ if(a===b)return 'Sin cambios'
+ return (a>b?'↑ ':'↓ ')+(100*Math.abs(a-b)/Math.abs(b)).toLocaleString('es-ES',{maximumFractionDigits:1})+' %'
+ }
+ function spark(i){
+ const values=stats.map(v=>v[i]),min=Math.min(0,...values),span=Math.max(...values)-min||1
+ const coords=values.map((v,j)=>[j*200/(days-1),32-28*(v-min)/span].join(',')).join(' ')
+ return `<svg class="spark" aria-hidden="true" viewBox="0 0 200 36" preserveAspectRatio="none"><polygon points="0,36 ${coords} 200,36" fill="currentColor" opacity=".13"/><polyline points="${coords}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`
+ }
+ const peak=Math.max(1,...points.map(p=>p.units))
+ const volume=points.map(p=>{
+ const text=short(p.date)+' · '+p.count+(p.count===1?' venta · ':' ventas · ')+p.units+(p.units===1?' unidad':' unidades')
+ return `<button class="bar" title="${text}" aria-label="${text}"><i style="height:${100*p.units/peak}%;bottom:0;background:#c5bafa"></i><i style="height:${100*p.count/peak}%;bottom:0;background:#6451c8"></i></button>`
+ }).join('')
+ const best=points.reduce((best,p)=>p.price>best.price?p:best)
  const select=(options,current)=>options.map(([k,t])=>`<option value="${k}" ${k===current?'selected':''}>${t}</option>`).join('')
  view.innerHTML=`
- <div class="tools"><b>Ventas registradas</b>
+ <div class="tools"><b>Resumen de ventas</b>
  <select id="days" aria-label="Periodo">${select([[7,'7 días'],[14,'14 días'],[30,'30 días']],days)}</select></div>
 
- <div class="grid">${metrics.map(([k,v])=>`<article>${k}<strong>${v}</strong></article>`).join('')}</div>
- <div class="panels"><section><div class="tools"><h2>Evolución diaria</h2><select id="mode" aria-label="Indicador">${select([['price','Ingresos'],['profit','Margen']],mode)}</select></div>
- <output id="detail">${total('count')?'Selecciona una barra para ver el importe':'Sin ventas en este periodo.'}</output>
+ <div class="grid summary">${metrics.map(([k,v],i)=>`<article>${k}<strong>${v}</strong><span>${change(i)}</span>${spark(i)}</article>`).join('')}</div>
+ <p class="comparison">Comparación con los ${days} días anteriores · ${short(previous[0].date)} – ${short(previous.at(-1).date)}</p><div class="panels charts"><section><div class="tools"><h2>Evolución diaria</h2><select id="mode" aria-label="Indicador">${select([['price','Ingresos'],['profit','Margen']],mode)}</select></div>
+ <output id="detail">${total('count')?'Mejor día por ingresos: '+short(best.date)+' · '+money(best.price):'Sin ventas en este periodo.'}</output>
  <div class="bars">${bars}</div><div class="tools"><small>${short(points[0].date)}</small><small>Hoy</small></div></section>
- <section class="recent"><div class="tools"><h2>Mensajes</h2><button class="light" data-all>Ver todos →</button></div>${chatList(conversations().slice(0,3))}</section></div>
- <div class="panels lower"><section><h2>Más vendidos</h2><small>UNIDADES POR VARIANTE</small>
+ <section><h2>Actividad comercial</h2><div class="legend"><b>● ${total('count')} ${total('count')===1?'venta':'ventas'}</b><b>● ${total('units')} ${total('units')===1?'unidad':'unidades'}</b></div>
+ <output id="volumeDetail">Selecciona un día para ver el detalle</output>
+ <div class="bars volume">${volume}</div><div class="tools"><small>${short(points[0].date)}</small><small>Hoy</small></div></section></div>
+ <div class="panels lower"><section class="recent"><div class="tools"><h2>Mensajes</h2><button class="light" data-all>Ver todos →</button></div>${chatList(conversations().slice(0,3))}</section>
+ <section><h2>Más vendidos</h2><small>UNIDADES POR VARIANTE</small>
  ${ranked.map(([name,n])=>`<div class="rank">${escapeText(name)} <b>${n}</b></div><div class="track"><i style="width:${100*n/ranked[0][1]}%"></i></div>`).join('')||'<p>Al registrar ventas verás aquí qué tallas y colores tienen más salida.</p>'}</section>
- <section><div class="tools"><h2>Inventario actual</h2><button onclick="tabs[1].click()">Ver inventario</button></div>
- <div class="stock"><div class="ring" style="background:conic-gradient(#188875 0 ${a}%,#f0b53b ${a}% ${b}%,#d56347 ${b}% 100%)"><b>${items.reduce((s,r)=>s+r.stock,0)} ud.</b></div>
- <div>${counts.map((n,i)=>`<div><span style="color:${colors[i]}">●</span> ${['Con stock','Solo 1 o 2','Agotadas'][i]} · <b>${n}</b></div>`).join('')}<small>VARIANTES</small></div>
- <div>Valor a coste<strong>${money(items.reduce((s,r)=>s+r.stock*r.cost,0))}</strong></div></div></section>
  </div><h2>Para reponer</h2>${rows.filter((_,i)=>items[i].stock<=2).join('')||'Todas las variantes tienen más de 2 unidades.'}`
  $('#days').onchange=e=>{days=Number(e.target.value);render()}
  $('#mode').onchange=e=>{mode=e.target.value;render()}
 
+ $('.volume').onclick=e=>{const btn=e.target.closest('button');if(btn)$('#volumeDetail').textContent=btn.title}
  $('.bars').onclick=e=>{const btn=e.target.closest('button');if(btn)$('#detail').textContent=btn.title}
 }
 function render(){

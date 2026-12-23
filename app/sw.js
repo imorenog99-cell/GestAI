@@ -1,5 +1,5 @@
-const cacheName='gestion-v6'
-self.onactivate=e=>e.waitUntil(caches.delete('gestion-v5'))
+const cacheName='gestion-v7'
+self.onactivate=e=>e.waitUntil(caches.delete('gestion-v6'))
 self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','./index.html','./style.css','./main.js','./excel.js','./icon-192.png','./icon-512.png','./app.webmanifest'])))
 self.onfetch=e=>{
  if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin)

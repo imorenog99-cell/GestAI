@@ -68,5 +68,20 @@ details{margin-top:10px}summary{cursor:pointer;color:#166252}
 .ticket ul{list-style:none;padding:0;color:#657079}.done{color:#106444;font-weight:600}
 .ticket .tools{margin:0}.ticket li{padding:5px 0}.ticket small{display:block}
 nav button:nth-child(8){order:0}
+.summary article{overflow:hidden;padding-bottom:0}
+.summary article span{font-size:13px;font-weight:600}
+.spark{width:100%;height:38px;display:block;margin:10px 0 0}
+.summary article:nth-child(2) .spark{color:#168367}
+.summary article:nth-child(3) .spark{color:#6451c8}
+.summary article:nth-child(4) .spark{color:#bd610d}
+.comparison{margin:10px 0 0;font-size:13px;color:#49645b}
+.panels.charts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:#5943bc;margin:6px 0}
+.legend b+b{color:#79609e}
+.charts section{display:flex;flex-direction:column}
+.charts output{min-height:26px;flex:1}
+.charts .tools:last-child{margin:0}
+@media(max-width:760px){.panels.charts{grid-template-columns:100%}}
+
 
 
