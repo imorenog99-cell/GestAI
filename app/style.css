@@ -134,3 +134,8 @@ button[data-sell],#checkout button:not(.light),#editor button:not(.light){min-he
  .searchBox .tools label{flex-basis:100%}
  .stages button{flex:1 1 44%}
 }
+@media(max-width:560px){
+ #shop{font-size:14px}
+ .searchBox #lookup{font-size:14px}
+ .searchBox #lookup::placeholder{font-size:13px}
+}

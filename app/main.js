@@ -48,7 +48,7 @@ let filters={}
 const sortNames={az:'Nombre A → Z',za:'Nombre Z → A',cheap:'Precio de menor a mayor',expensive:'Precio de mayor a menor',few:'Stock de menor a mayor',many:'Stock de mayor a menor',recent:'Fecha más reciente',old:'Fecha más antigua',high:'Importe de mayor a menor',low:'Importe de menor a mayor',buyer:'Cliente A → Z',buyerDesc:'Cliente Z → A',number:'Número de pedido',spent:'Total gastado de mayor a menor',least:'Total gastado de menor a mayor',orders:'Más compras',variants:'Más variantes',units:'Menos unidades'}
 const salesSort=['recent','old','high','low','buyer','buyerDesc']
 const configs={
- 1:['variantes','Producto, color, talla, proveedor o SKU',['az','za','cheap','expensive','few','many'],['Todos','Con stock','Poco stock (1–2)','Agotados']],
+ 1:['variantes','Producto, color, talla, proveedor, SKU',['az','za','cheap','expensive','few','many'],['Todos','Con stock','Poco stock (1–2)','Agotados']],
  2:['ventas','Cliente, producto o nº de pedido',salesSort,['Todos','Hoy','Últimos 7 días','Últimos 30 días']],
  5:['clientes','Nombre del cliente',['az','za','spent','least','orders'],[]],
  6:['proveedores','Nombre del proveedor',['az','za','variants','units'],['Todos','Con productos por reponer','Sin productos por reponer']],
@@ -116,7 +116,7 @@ function bindFilters(){
  const f=prefs(page)
  const update=()=>{
  const list=filtered(page)
- $('#found').textContent=list.length+' '+configs[page][0]
+ $('#found').textContent=list.length+' '+(list.length===1?({1:'variante',2:'venta',5:'cliente',6:'proveedor',7:'pedido'})[page]:configs[page][0])
  if(!list.length){$('#results').innerHTML='<p class="line">No hay resultados con estos filtros <button data-clear>Limpiar filtros</button></p>';return}
  if(page===1){
  const rows=list.map(r=>row(r,r.i))
