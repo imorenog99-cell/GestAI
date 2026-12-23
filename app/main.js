@@ -44,17 +44,108 @@ function purchasePanel(){
  return '<section><h2>Compras a proveedores</h2>'+(options?'<form id="purchase" class="line"><select aria-label="Variante" name="variant">'+options+'</select><label>Unidades<input type="number" name="qty" value="1" min="1" max="999999" required></label><button>Registrar pedido</button></form>':'Asigna un proveedor a una variante desde Inventario.')+
  (data.purchases||[]).map((p,i)=>'<div class="line"><div>'+escapeText(p.supplier+' · '+p.name)+' × '+p.q+' · '+money(p.cost)+'</div>'+(p.received?'Recibido '+new Date(p.received).toLocaleDateString('es-ES'):'<button data-receive="'+i+'">Recibir</button>')+'</div>').join('')+'</section>'
 }
-function directory(){
- if(page===5)view.innerHTML=(clientFilter?'<button class="light" data-clients>← Todos los clientes</button>':'')+(customers().filter(n=>!clientFilter||clientFilter===n).map(n=>{
- const orders=data.sales.filter(s=>s.customer===n)
+let filters={}
+const sortNames={az:'Nombre A → Z',za:'Nombre Z → A',cheap:'Precio de menor a mayor',expensive:'Precio de mayor a menor',few:'Stock de menor a mayor',many:'Stock de mayor a menor',recent:'Fecha más reciente',old:'Fecha más antigua',high:'Importe de mayor a menor',low:'Importe de menor a mayor',buyer:'Cliente A → Z',buyerDesc:'Cliente Z → A',number:'Número de pedido',spent:'Total gastado de mayor a menor',least:'Total gastado de menor a mayor',orders:'Más compras',variants:'Más variantes',units:'Menos unidades'}
+const salesSort=['recent','old','high','low','buyer','buyerDesc']
+const configs={
+ 1:['variantes','Producto, color, talla, proveedor o SKU',['az','za','cheap','expensive','few','many'],['Todos','Con stock','Poco stock (1–2)','Agotados']],
+ 2:['ventas','Cliente, producto o nº de pedido',salesSort,['Todos','Hoy','Últimos 7 días','Últimos 30 días']],
+ 5:['clientes','Nombre del cliente',['az','za','spent','least','orders'],[]],
+ 6:['proveedores','Nombre del proveedor',['az','za','variants','units'],['Todos','Con productos por reponer','Sin productos por reponer']],
+ 7:['pedidos','Número, cliente o producto',[...salesSort,'number'],['Todos',...statuses]]
+}
+function prefs(p){return filters[p]??={q:'',sort:configs[p][2][0],pick:0,supplier:'',from:'',to:''}}
+function matches(value,q){return fold(q).split(' ').every(w=>fold(value).includes(w))}
+function filtered(p,db=data,f=prefs(p)){
+ let rows
+ if(p===1)rows=db.items.map((r,i)=>({...r,i,name:label(r)})).filter(r=>
+ fold(f.q).split(' ').every(w=>fold(r.size)===w||fold(r.sku)===w||(!/^(xxs|xs|s|m|l|xl|xxl|\d+)$/.test(w)&&fold([r.name,r.supplier,r.sku].join(' ')).includes(w)))&&
+ (!f.supplier||r.supplier===f.supplier)&&[true,r.stock>0,r.stock>0&&r.stock<=2,r.stock===0][f.pick])
+ if(p===5){
+ const clients=new Map()
+ for(const s of db.sales)if(s.customer&&matches(s.customer,f.q)&&(!f.exact||s.customer===f.exact)){
+ if(!clients.has(s.customer))clients.set(s.customer,{name:s.customer,price:0,orders:[]})
+ const c=clients.get(s.customer);c.price+=s.price;c.orders.push(s)
+ }
+ rows=[...clients.values()]
+ }
+ if(p===6)rows=db.suppliers.filter(v=>matches(v.name,f.q)).map(v=>{
+ const list=db.items.filter(r=>r.supplier===v.name)
+ return {...v,list,units:list.reduce((n,r)=>n+r.stock,0),low:list.some(r=>r.stock<=2)}
+ }).filter(v=>!f.pick||v.low===(f.pick===1))
+ if(p===2||p===7){
+ const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-[0,0,6,29][f.pick])
+ const until=f.to?new Date(f.to+'T00:00:00'):null
+ if(until)until.setDate(until.getDate()+1)
+ rows=db.sales.map((r,i)=>({...r,i})).filter(s=>{
+ if(!matches([s.orderNumber,s.customer,s.name].join(' '),f.q))return false
+ if(p===7)return !f.pick||(s.status||'Entregado')===statuses[f.pick-1]
+ return (!f.pick||s.date>=+start&&s.date<=Date.now())&&(!f.from||s.date>=+new Date(f.from+'T00:00:00'))&&(!until||s.date<+until)
+ })
+ }
+ const abc=(a,b)=>String(a||'').localeCompare(String(b||''),'es',{numeric:true,sensitivity:'base'})
+ return rows.sort((a,b)=>{
+ switch(f.sort){
+ case 'za':return abc(b.name,a.name)
+ case 'buyer':return abc(a.customer,b.customer)
+ case 'buyerDesc':return abc(b.customer,a.customer)
+ case 'number':return abc(a.orderNumber,b.orderNumber)
+ case 'high':case 'expensive':case 'spent':return b.price-a.price
+ case 'low':case 'cheap':case 'least':return a.price-b.price
+ case 'many':return b.stock-a.stock
+ case 'few':return a.stock-b.stock
+ case 'recent':return b.date-a.date
+ case 'old':return a.date-b.date
+ case 'orders':return b.orders.length-a.orders.length
+ case 'variants':return b.list.length-a.list.length
+ case 'units':return a.units-b.units
+ default:return abc(a.name,b.name)
+ }
+ })
+}
+function filterUI(){
+ const [noun,placeholder,sorts,choices]=configs[page],f=prefs(page)
+ const options=(pairs,key)=>pairs.map(([v,t])=>'<option value="'+v+'" '+(v===key?'selected':'')+'>'+escapeText(t)+'</option>').join('')
+ const extra=page===1?'<label>Proveedor<select id="supplierFilter">'+options([['','Todos'],...data.suppliers.map((v,i)=>[String(i),v.name])],String(data.suppliers.findIndex(v=>v.name===f.supplier)))+'</select></label>':page===2?'<label>Desde<input id="from" type="date"></label><label>Hasta<input id="to" type="date"></label>':''
+ return `<section class="searchBox"><input id="lookup" type="search" aria-label="${placeholder}" placeholder="${placeholder}">
+ <div class="tools"><label>Ordenar por<select id="sort">${options(sorts.map(k=>[k,sortNames[k]]),f.sort)}</select></label>${extra}</div>
+ <div class="stages">${choices.map((t,i)=>'<button data-pick="'+i+'" aria-pressed="'+(i===f.pick)+'" class="'+(i===f.pick?'accent':'light')+'">'+t+'</button>').join('')}</div>
+ <div class="tools"><b id="found" role="status"></b><button class="light" data-clear>Limpiar filtros</button></div></section>`
+}
+function bindFilters(){
+ const f=prefs(page)
+ const update=()=>{
+ const list=filtered(page)
+ $('#found').textContent=list.length+' '+configs[page][0]
+ if(!list.length){$('#results').innerHTML='<p class="line">No hay resultados con estos filtros <button data-clear>Limpiar filtros</button></p>';return}
+ if(page===1){
+ const rows=list.map(r=>row(r,r.i))
+ $('#results').innerHTML='<div id="variants">'+(['az','za'].includes(f.sort)?inventoryTree(list,rows,f.q):rows.join(''))+'</div>'
+ }else if(page===7)orderList(list)
+ else if(page===2)historyPage(list)
+ else directoryList(list)
+ }
+ const bind=(id,k)=>{const input=$('#'+id);input.value=f[k];input.oninput=()=>{f[k]=input.value;delete f.exact;update()}}
+ bind('lookup','q')
+ $('#sort').onchange=e=>{f.sort=e.target.value;update()}
+ if(page===1)$('#supplierFilter').onchange=e=>{f.supplier=data.suppliers[e.target.value]?.name||'';update()}
+ if(page===2){bind('from','from');bind('to','to')}
+ update()
+}
+function directoryList(list){
+ if(page===5)$('#results').innerHTML=list.map(({name:n,orders})=>{
  const id=conversations().findIndex(c=>c.name===n)
- return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${clientFilter?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+s.orderNumber+'">'+orderNo(data.sales.indexOf(s))+' · '+escapeText(s.status||'Entregado')+'</button> '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
- }).join('')||'Añade un cliente al registrar una venta.')
- if(page===6){
- view.innerHTML=purchasePanel()+'<form class="line" id="vendor"><label>Proveedor<input name="vendorName" required maxlength="60"></label><label>Correo<input type="email" name="email" maxlength="120"></label><button>Añadir proveedor</button></form>'+data.suppliers.map(v=>{
- const list=data.items.filter(r=>r.supplier===v.name)
+ return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${prefs(5).exact?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+s.orderNumber+'">'+s.orderNumber+' · '+escapeText(s.status||'Entregado')+'</button> '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
+ }).join('')
+ if(page===6)$('#results').innerHTML=list.map(v=>{
+ const list=v.list
  return `<section><h2>${escapeText(v.name)}</h2>${escapeText(v.email)}<p>${list.length} variantes · ${list.reduce((t,r)=>t+r.stock,0)} unidades · ${list.filter(r=>r.stock<=2).length} por reponer</p><details><summary>Ver productos</summary>${list.map(r=>'<p>'+escapeText(label(r))+' · '+r.stock+' ud.</p>').join('')}</details></section>`
  }).join('')
+
+}
+function directory(){
+ if(page===6){
+ view.innerHTML+=purchasePanel()+'<form class="line" id="vendor"><label>Proveedor<input name="vendorName" required maxlength="60"></label><label>Correo<input type="email" name="email" maxlength="120"></label><button>Añadir proveedor</button></form>'
  if($('#purchase'))$('#purchase').onsubmit=e=>{
  e.preventDefault()
  const f=e.target.elements,next=purchase(data,Number(f.variant.value),Number(f.qty.value))
@@ -79,8 +170,8 @@ function numberOrders(db){
  db.lastOrder=last
 }
 const orderNo=i=>data.sales[i].orderNumber
-function historyPage(){
- view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Registrar ventas · Historial</h2>'+ (data.sales.map((s,i)=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${s.orderNumber}">Pedido ${orderNo(i)}</button></div>`).join('')||'Aún no hay ventas.')
+function historyPage(list){
+ $('#results').innerHTML=(list.map(s=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${s.orderNumber}">Pedido ${s.orderNumber}</button></div>`).join('')||'Aún no hay ventas.')
 }
 function orderLines(db,s){
  if(s.lines)return s.lines
@@ -120,32 +211,23 @@ function afterSales(s,index){
  }).join('')
  return '<details><summary>Devoluciones y cambios</summary>'+rows+(s.returns||[]).map(r=>'<p>'+new Date(r.date).toLocaleDateString('es-ES')+' · '+escapeText(r.from)+' → '+escapeText(r.to)+'</p>').join('')+'</details>'
 }
-function orderList(){
- const list=data.sales.map((s,i)=>{
- const state=statuses.includes(s.status)?s.status:'Entregado',pos=statuses.indexOf(state)
- if(stage&&stage!==pos+1)return ''
- if(!norm([orderNo(i),s.customer,s.name].join(' ')).includes(norm(query)))return ''
+function orderList(results){
+ const list=results.map(s=>{
+ const i=s.i,state=statuses.includes(s.status)?s.status:'Entregado',pos=statuses.indexOf(state)
  const timeline=statuses.map((st,j)=>{
  const stamp=j===0?s.date:s.events?.[st]
  return `<li class="${j<=pos?'done':''}">${j<=pos?'✓ ':''}${st} <small>${stamp?new Date(stamp).toLocaleString('es-ES'):j<=pos?'Fecha sin registrar':''}</small></li>`
  }).join('')
- return `<section class="ticket"><div class="tools"><b>Pedido ${orderNo(i)}</b><span class="badge state${pos}">${state}</span></div>
+ return `<section class="ticket"><div class="tools"><b>Pedido ${s.orderNumber}</b><span class="badge state${pos}">${state}</span></div>
  ${s.customer?'<button class="buyer" data-customer="'+i+'">'+escapeText(s.customer)+' →</button>':'<button class="light" data-assign="'+i+'">Asignar cliente</button>'}
  <div class="tools"><span>${receipt(s)}</span><b>${money(s.price)}</b></div>
  <div class="tools"><details><summary>Seguimiento · ${new Date(s.date).toLocaleDateString('es-ES')}</summary><ul>${timeline}</ul></details>
  ${pos<2&&s.customer?'<button data-advance="'+i+'">Marcar '+statuses[pos+1].toLowerCase()+'</button>':''}</div>${afterSales(s,i)}</section>`
  }).join('')
- $('#tickets').innerHTML=list||'<p>No hay pedidos con estos filtros.</p>'
+ $('#results').innerHTML=list||'<p>No hay pedidos con estos filtros.</p>'
 }
-function orderPage(){
- view.innerHTML='<input id="findOrder" type="search" aria-label="Buscar pedido" placeholder="Número, cliente o producto"><div class="stages">'+['Todos',...statuses].map((s,i)=>'<button class="'+(stage===i?'accent':'light')+'" data-stage="'+i+'">'+s+' · '+data.sales.filter(r=>!i||(r.status||'Entregado')===s).length+'</button>').join('')+'</div><div id="tickets"></div>'
- $('#findOrder').value=query
- $('#findOrder').oninput=e=>{query=e.target.value;orderList()}
- orderList()
-}
-
 function sample(second){
- return {sales:[],items:[
+ return {suppliers:[],sales:[],items:[
  {product:'Camiseta',color:'Negra',size:'M',cost:1100,price:second?3000:2500,stock:second?6:1},
  {product:'Camiseta',color:'Negra',size:'L',cost:1100,price:2500,stock:4},
  {product:'Zapatillas',color:'Blancas',size:'39',cost:3900,price:6900,stock:2}
@@ -324,13 +406,13 @@ async function shareItem(r){
 }
 const expandedGroups=new Set()
 let inventorySearch=''
-function clearInventoryView(){expandedGroups.clear();inventorySearch=''}
+function clearInventoryView(){filters={};expandedGroups.clear();inventorySearch=''}
 function groupInventory(items,search=''){
- const words=norm(search).split(' ').filter(Boolean)
+ const words=fold(search).split(' ').filter(Boolean)
  const products=new Map()
  items.forEach((r,i)=>{
- const text=norm([r.product,r.color,r.supplier||''].join(' '))
- if(!words.every(w=>norm(r.size)===w||(!/^(xxs|xs|s|m|l|xl|xxl|\d+)$/.test(w)&&text.includes(w))))return
+ const text=fold([r.product,r.color,r.supplier||'',r.sku||''].join(' '))
+ if(!words.every(w=>fold(r.size)===w||fold(r.sku)===w||(!/^(xxs|xs|s|m|l|xl|xxl|\d+)$/.test(w)&&text.includes(w))))return
  const p=norm(r.product),c=norm(r.color)
  if(!products.has(p))products.set(p,{name:r.product,stock:0,colors:new Map()})
  const product=products.get(p)
@@ -342,7 +424,7 @@ function groupInventory(items,search=''){
  return products
 }
 function inventoryTree(items,rows,search){
- const products=groupInventory(items,search)
+ const products=groupInventory(items)
  const start=(id,name,info,stock)=>`<details data-group="${encodeURIComponent(JSON.stringify(id))}" ${norm(search)||expandedGroups.has(encodeURIComponent(JSON.stringify(id)))?'open':''}><summary><b>${escapeText(name)}</b><span>${info}</span><strong>${stock} ud.</strong></summary>`
  const sizes=['XXS','XS','S','M','L','XL','XXL','XXXL']
  const compare=(i,j)=>{
@@ -519,17 +601,13 @@ function render(){
  const rows=items.map(row)
 
  if(page===0)dashboard(items,sales,rows)
- if(page===1)view.innerHTML='<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel()+'<h2>'+groupInventory(items).size+' productos · '+items.length+' variantes</h2><input id="findItem" type="search" placeholder="Buscar por producto, talla, color o proveedor" aria-label="Buscar inventario"><div id="variants">'+inventoryTree(items,rows,inventorySearch)+'</div>'
+ if(configs[page])view.innerHTML=filterUI()+(page===2?'<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>':'')+'<div id="results"></div>'
  if(page===1){
- const input=$('#findItem'),tree=$('#variants')
- input.value=inventorySearch
- input.oninput=()=>{
- inventorySearch=input.value
- tree.innerHTML=inventoryTree(items,rows,inventorySearch)
- }
+ view.innerHTML=filterUI()+'<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel()+'<div id="results"></div>'
+ const tree=$('#results')
  tree.addEventListener?.('toggle',e=>{
  const id=e.target.dataset.group
- if(!id||inventorySearch||!e.target.isConnected)return
+ if(!id||prefs(1).q||!e.target.isConnected)return
  if(e.target.open)expandedGroups.add(id)
  else expandedGroups.delete(id)
  },true)
@@ -540,9 +618,8 @@ function render(){
  const next=countStock(data,i,value,f.reason.value)
  if(next&&confirm('¿Ajustar de '+data.items[i].stock+' a '+value+' unidades disponibles?'))save(next)
  }
- if(page===2)historyPage()
- if(page===7)orderPage()
- if(page===5||page===6)directory()
+ if(page===6)directory()
+ if(configs[page])bindFilters()
  if(page===3){
  view.innerHTML='<form id="query"><label>Pregunta por productos o pedidos<input required value="¿Queda camiseta negra en talla M?"></label><button>Consultar</button></form><p class="line" id="reply" role="status"></p><p>Simulación local · Sin IA ni envío de mensajes.</p>'
  const reply=()=>$('#reply').textContent=answer(items,$('#query input').value)
@@ -628,14 +705,15 @@ view.onclick=e=>{
  if('channel' in action){filter=Number(action.channel);selected=-1;render();return}
  if('back' in action){selected=-1;render();return}
  if('chat' in action){if(page!==4)filter=0;updateChat(Number(action.chat));window.scrollTo(0,0);return}
- if('order' in action){page=7;stage=0;query=action.order;render();window.scrollTo(0,0);return}
- if('customer' in action||'clients' in action){clientFilter=data.sales[action.customer]?.customer||'';page=5;render();window.scrollTo(0,0);return}
+ if('order' in action){page=7;delete filters[7];prefs(7).q=action.order;render();window.scrollTo(0,0);return}
+ if('customer' in action||'clients' in action){clientFilter=data.sales[action.customer]?.customer||'';page=5;delete filters[5];prefs(5).q=prefs(5).exact=clientFilter;render();window.scrollTo(0,0);return}
  if('assign' in action){
  const name=prompt('Nombre del cliente')?.trim()
  if(name&&name.length<=100){const next=structuredClone(data);next.sales[action.assign].customer=name;save(next)}
  return
  }
- if('stage' in action){stage=Number(action.stage);render();return}
+ if('pick' in action){prefs(page).pick=Number(action.pick);render();return}
+ if('clear' in action){delete filters[page];render();return}
  if('advance' in action){
  const next=structuredClone(data),order=next.sales[action.advance]
  const status=statuses[statuses.indexOf(order.status)+1]
