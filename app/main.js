@@ -488,7 +488,7 @@ function dashboard(items,sales,rows){
  const best=points.reduce((best,p)=>p.price>best.price?p:best)
  const select=(options,current)=>options.map(([k,t])=>`<option value="${k}" ${k===current?'selected':''}>${t}</option>`).join('')
  view.innerHTML=`
- <div class="tools"><b>${cloud?'Resumen de ventas':'Ventas de demostración'}</b>${cloud?'':'<button class="light" data-reset>Restablecer datos demo</button>'}
+ <div class="tools"><b>${cloud?'Resumen de ventas':'Datos de ejemplo · No son ventas reales'}</b>${cloud?'':'<button class="light" data-reset>Restablecer datos demo</button>'}
  <select id="days" aria-label="Periodo">${select([[7,'7 días'],[14,'14 días'],[30,'30 días']],days)}</select></div>
 
  <div class="grid summary">${metrics.map(([k,v],i)=>`<article>${k}<strong>${v}</strong><span>${change(i)}</span>${spark(i)}</article>`).join('')}</div>
