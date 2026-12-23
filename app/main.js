@@ -434,7 +434,8 @@ function updateChat(id,msg,toggle=false){
 }
 let days=7, mode='price'
 function resetDemo(){
- if(cloud||!confirm('¿Restablecer solo la tienda de prueba seleccionada? Se perderán sus cambios y mensajes locales.'))return
+ if(cloud||!confirm('¿Restablecer Moda Centro? Se perderán solo los cambios y mensajes locales de esa demo.'))return
+ $('#shop').selectedIndex=2
  clearInventoryView();localStorage.removeItem(key());localStorage.removeItem(chatKey())
  selected=-1;filter=stage=0;clientFilter=query='';page=0;load()
 }
@@ -487,7 +488,7 @@ function dashboard(items,sales,rows){
  const best=points.reduce((best,p)=>p.price>best.price?p:best)
  const select=(options,current)=>options.map(([k,t])=>`<option value="${k}" ${k===current?'selected':''}>${t}</option>`).join('')
  view.innerHTML=`
- <div class="tools"><b>${cloud?'Resumen de ventas':'Ventas de demostración'}</b>${cloud?'':'<button class="light" data-reset>Restablecer demo</button>'}
+ <div class="tools"><b>${cloud?'Resumen de ventas':'Ventas de demostración'}</b>${cloud?'':'<button class="light" data-reset>Restablecer datos demo</button>'}
  <select id="days" aria-label="Periodo">${select([[7,'7 días'],[14,'14 días'],[30,'30 días']],days)}</select></div>
 
  <div class="grid summary">${metrics.map(([k,v],i)=>`<article>${k}<strong>${v}</strong><span>${change(i)}</span>${spark(i)}</article>`).join('')}</div>
