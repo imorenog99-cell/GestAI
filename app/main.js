@@ -77,7 +77,7 @@ function numberOrders(db){
 }
 const orderNo=i=>'#'+String(Number(data.sales[i].number)).padStart(4,'0')
 function historyPage(){
- view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>'+ (data.sales.map((s,i)=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${i}">Pedido ${orderNo(i)}</button></div>`).join('')||'Aún no hay ventas.')
+ view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Registrar ventas · Historial</h2>'+ (data.sales.map((s,i)=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${i}">Pedido ${orderNo(i)}</button></div>`).join('')||'Aún no hay ventas.')
 }
 function orderLines(db,s){
  if(s.lines)return s.lines
@@ -225,7 +225,7 @@ function checkout(db,basket,customer,discount,payment){
 }
 function receipt(s){
  return (s.refunded?'Devuelto: '+money(s.refunded)+'<br>':'')+(s.lines||[s]).map(l=>escapeText(l.name)+' × '+(l.quantity||1)).join('<br>')+
- (s.payment?'<br><small>'+escapeText(s.payment)+(s.discount?' · Descuento '+money(s.discount):'')+'</small>':'')
+ (s.payment&&s.payment!=='Sin especificar'?'<br><small>'+escapeText(s.payment)+(s.discount?' · Descuento '+money(s.discount):'')+'</small>':'')
 }
 function showCart(first){
  const form=$('#checkout'),more=$('#more'),cart=$('#cart'),basket=[{i:Number(first),quantity:1}]
@@ -250,7 +250,7 @@ function showCart(first){
  e.preventDefault()
  const customer=form.elements.customer.value.trim()
  if(!customer)return alert('Indica el cliente.')
- const next=checkout(data,basket,customer,discount(),form.elements.payment.value)
+ const next=checkout(data,basket,customer,discount(),'Sin especificar')
  if(!next)return alert('Revisa productos, cantidades y descuento.')
  $('#order').close();save(next)
  }
@@ -291,7 +291,7 @@ function holdPanel(){
  return `<details><summary>Reservas y lista de espera · ${holds.length}</summary>${holds.map((h,j)=>{
  const r=data.items[h.i]
  return `<div class="line"><div>${escapeText(h.customer)} · ${escapeText(label(r))}<br>${h.waiting?'En espera':'1 ud. reservada'}</div>
- ${h.waiting?(r.stock?'<button data-reserve="'+j+'">Reservar</button>':''):'<button data-collect="'+j+'">Vender reserva</button>'}
+ ${h.waiting?(r.stock?'<button data-reserve="'+j+'">Reservar</button>':''):'<button data-collect="'+j+'">Registrar venta</button>'}
  <button class="light" data-release="${j}">Cancelar</button></div>`
  }).join('')}</details>`
 }
@@ -362,7 +362,7 @@ function inventoryTree(items,rows,search){
 function row(r,i){
  return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(page===1?'Talla '+r.size:label(r))+'</b><br>'+money(r.price)+' · <span class="'+(r.stock<=2?'low':'')+'">'+r.stock+' ud.</span></div>'+
  (page===1?'<button class="light" data-hold="'+i+'">'+(r.stock?'Reservar':'Lista de espera')+'</button><button class="light" data-share="'+i+'">Compartir</button><button class="light" data-edit="'+i+'">Editar</button>':'')+
- '<button data-sell="'+i+'" '+(r.stock?'':'disabled')+'>'+(r.stock?'Vender':'Agotado')+'</button></div>'
+ '<button data-sell="'+i+'" '+(r.stock?'':'disabled')+'>'+(r.stock?'Registrar venta':'Agotado')+'</button></div>'
 }
 const paths=['M3 10 12 3l9 7v11h-7v-7h-4v7H3Z','M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10','M3 3h3l3 13h10l3-9H7M10 20h1m7 0h1','M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z','M4 4h16v13H9l-5 4ZM8 9h8m-8 4h5']
 paths.push('M4 21v-3a8 6 0 0 1 16 0v3M12 3a4 4 0 1 0 .1 0','M2 5h12v12H2ZM14 9h5l3 5v3h-8M6 17a2 2 0 1 0 .1 0M18 17a2 2 0 1 0 .1 0')
@@ -507,7 +507,7 @@ function dashboard(items,sales,rows){
 function render(){
  if(!data)return
  tabs.forEach((t,i)=>t.className=i===page?'active':'')
- $('#title').textContent=['Resumen','Inventario','Ventas','Asistente de prueba','Mensajes','Clientes','Proveedores','Pedidos'][page]
+ $('#title').textContent=['Resumen','Inventario','Registrar ventas','Asistente de prueba','Mensajes','Clientes','Proveedores','Pedidos'][page]
  const unread=conversations().filter(c=>!c.read).length
  tabs[4].innerHTML=icon(4)+'<span>Mensajes</span>'+(unread?'<b>'+unread+'</b>':'')
  if(page===4)inbox()
@@ -603,9 +603,8 @@ view.onclick=e=>{
  const id=Number(action[key])
  if(op==='sell'){
  const h=data.holds[id],r=data.items[h.i]
- const payment=prompt('Cobrar '+money(r.price)+' · Escribe Tarjeta, Efectivo, Bizum o Transferencia')
- if(!['Tarjeta','Efectivo','Bizum','Transferencia'].includes(payment))return
- const next=finishHold(data,id,op);next.sales[0].payment=payment;save(next);return
+ if(confirm('¿Registrar la venta ya realizada por '+money(r.price)+'?'))save(finishHold(data,id,op))
+ return
  }
  const next=finishHold(data,id,op)
  if(next)save(next);return
