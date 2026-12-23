@@ -176,3 +176,10 @@ for(const p of [1,2,5,6,7]){
  assert.equal(run("filtered(page).length"),({1:96,2:240,5:24,6:6,7:240})[p])
 }
 console.log('OK: filtros y limpieza en cinco apartados')
+assert.equal(run('primary.length'),5)
+run('page=4;render()')
+assert.match(run("$('#subnav').innerHTML"),/Asistente/)
+run('page=1;render()')
+assert.match(run("$('#subnav').innerHTML"),/Proveedores/)
+run('page=2;render()')
+assert.match(run("$('#subnav').innerHTML"),/Clientes/)

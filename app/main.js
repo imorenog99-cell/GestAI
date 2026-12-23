@@ -445,7 +445,7 @@ function inventoryTree(items,rows,search){
  return html||'<p>Sin coincidencias</p>'
 }
 function row(r,i){
- return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(page===1?'Talla '+r.size:label(r))+'</b><br>'+money(r.price)+' · <span class="'+(r.stock<=2?'low':'')+'">'+r.stock+' ud.</span></div>'+
+ return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(page===1?'Talla '+r.size:label(r))+'</b><br>'+money(r.price)+' · <span class="'+(!r.stock?'out':r.stock<=2?'low':'available')+'">'+r.stock+' ud.</span></div>'+
  (page===1?'<button class="light" data-hold="'+i+'">'+(r.stock?'Reservar':'Lista de espera')+'</button><button class="light" data-share="'+i+'">Compartir</button><button class="light" data-edit="'+i+'">Editar</button>':'')+
  '<button data-sell="'+i+'" '+(r.stock?'':'disabled')+'>'+(r.stock?'Registrar venta':'Agotado')+'</button></div>'
 }
@@ -453,7 +453,12 @@ const paths=['M3 10 12 3l9 7v11h-7v-7h-4v7H3Z','M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 
 paths.push('M4 21v-3a8 6 0 0 1 16 0v3M12 3a4 4 0 1 0 .1 0','M2 5h12v12H2ZM14 9h5l3 5v3h-8M6 17a2 2 0 1 0 .1 0M18 17a2 2 0 1 0 .1 0')
 paths.push('M5 4h14v18H5ZM9 2h6v5H9ZM9 12h6M9 17h4')
 const icon=i=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'
-tabs.forEach((t,i)=>t.innerHTML=icon(i)+'<span>'+t.textContent+'</span>')
+const primary=[0,1,2,7,4]
+const parentPage={3:4,5:2,6:1}
+function goTo(p){
+ page=p;selected=-1;render();window.scrollTo(0,0)
+}
+tabs.forEach((t,i)=>t.innerHTML=icon(primary[i])+'<span>'+t.textContent+'</span>')
 const channels=['Todos','WhatsApp','Instagram']
 const contacts=[
  [['Lucía Pérez',1,'¿Queda la camiseta negra en M?'],['Mario Ruiz',2,'¿Hacéis envíos a Valencia?'],['Ana Vidal',1,'¿Puedo pasar a recoger el pedido hoy?'],['Sofía Gil',2,'Gracias por la ayuda.']],
@@ -592,7 +597,9 @@ function dashboard(items,sales,rows){
 }
 function render(){
  if(!data)return
- tabs.forEach((t,i)=>t.className=i===page?'active':'')
+ tabs.forEach((t,i)=>t.className=primary[i]===(parentPage[page]??page)?'active':'')
+ const sub={1:[6,'Proveedores'],2:[5,'Clientes'],4:[3,'Asistente'],6:[1,'← Inventario'],5:[2,'← Registrar ventas'],3:[4,'← Mensajes']}[page]
+ $('#subnav').innerHTML=sub?'<button class="light" onclick="goTo('+sub[0]+')">'+sub[1]+'</button>':''
  $('#title').textContent=['Resumen','Inventario','Registrar ventas','Asistente de prueba','Mensajes','Clientes','Proveedores','Pedidos'][page]
  const unread=conversations().filter(c=>!c.read).length
  tabs[4].innerHTML=icon(4)+'<span>Mensajes</span>'+(unread?'<b>'+unread+'</b>':'')
@@ -746,7 +753,7 @@ editor.onsubmit=async e=>{
  next.items[index<0?next.items.length:index]=r
  $('dialog').close();save(next)
 }
-tabs.forEach((t,i)=>t.onclick=()=>{page=i;stage=0;query=clientFilter="";render();window.scrollTo(0,0)})
+tabs.forEach((t,i)=>t.onclick=()=>goTo(primary[i]))
 $('#shop').onchange=()=>{clearInventoryView();stage=0;query=clientFilter="";selected=-1;filter=0;load()}
 load()
 if(location.protocol==='http:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>$('#status').textContent='Modo sin conexión no disponible.')

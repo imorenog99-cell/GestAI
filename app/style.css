@@ -107,3 +107,30 @@ textarea{display:block;width:100%;min-height:80px;margin:6px 0 16px;font:inherit
 #variants details details summary strong{background:#edf1f7;color:#364862}
 #variants .line{box-shadow:none;background:#f7faf9}
 @media(max-width:520px){#variants summary{gap:7px;flex-wrap:wrap}#variants details details{margin-left:6px}#variants .line button{font-size:13px}}
+.searchBox{margin:8px 0 16px}
+.searchBox label{display:grid;gap:4px;min-width:0;flex:1 1 155px;font-size:14px}
+.searchBox select,.searchBox input{margin:0;width:100%;max-width:100%;min-width:0;min-height:44px}
+.searchBox #lookup,.searchBox .stages{margin-bottom:10px}
+.searchBox .tools:last-child{margin:0}
+#subnav button{margin-bottom:8px}
+.hint{color:#48635e;font-size:14px}
+.available{color:#106444}.low{color:#915500}.out{color:#b02a20}
+.filters button,.recent button.light,button{min-height:44px}
+button[data-sell],#checkout button:not(.light),#editor button:not(.light){min-height:48px}
+[hidden]{display:none!important}
+@media(max-width:999px){
+ nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;overflow:visible}
+ nav button{min-width:0;line-height:1.2;font-size:clamp(10px,2.8vw,14px)}
+ nav button:nth-child(4),nav button:nth-child(5){order:0}
+}
+@media(max-width:560px){
+ body{padding-bottom:115px}
+ .line,section,summary,.tools,form,header{min-width:0;overflow-wrap:anywhere}
+ .line>*:not(button),.tools>*,input,select{min-width:0;max-width:100%}
+ .line button[data-sell]{width:100%;order:5}
+ #checkout button:not(.light),#editor button:not(.light){display:block;width:100%;margin-bottom:8px}
+ #checkout,#editor{display:flex;flex-direction:column}
+ #checkout button:not(.light),#editor button:not(.light){order:2;margin:8px 0 0}
+ .searchBox .tools label{flex-basis:100%}
+ .stages button{flex:1 1 44%}
+}
