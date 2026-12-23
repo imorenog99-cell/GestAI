@@ -4,7 +4,7 @@ const storage=new Map()
 function openApp(){
  const elements={}
  const context=vm.createContext({
- structuredClone,location:{protocol:'file:'},confirm:()=>true,
+ structuredClone,window:{scrollTo(){}},location:{protocol:'file:'},confirm:()=>true,
  document:{querySelector:s=>elements[s]??={selectedIndex:0,close(){}},querySelectorAll:()=>[{}, {}, {}, {}, {}]},
  localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
  })
@@ -61,3 +61,18 @@ assert.equal(run('data.items[0].stock'),6)
 run('page=5;render();page=6;render()')
 assert.match(run('view.innerHTML'),/Trama Norte/)
 console.log('OK: demo, proveedores, compras y pedidos')
+run('page=7;render()')
+assert.match(run("$('#tickets').innerHTML"),/Pedido #0241/)
+assert.ok(run('data.sales[0].events.Enviado'))
+const click=key=>run("view.onclick({target:{closest:()=>({dataset:{"+key+":'0'}})}})")
+click('customer')
+assert.equal(run('page'),5)
+assert.match(run('view.innerHTML'),/Cliente prueba/)
+click('order')
+assert.equal(run('page'),7)
+assert.equal(run("$('#tickets').innerHTML.match(/class=.ticket./g).length"),1)
+click('advance')
+assert.equal(run("data.sales[0].status"),'Entregado')
+assert.ok(run('data.sales[0].events.Entregado'))
+assert.equal(run('data.items[0].stock'),6)
+console.log('OK: seguimiento y relación con cliente')

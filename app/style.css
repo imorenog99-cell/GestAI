@@ -61,4 +61,12 @@ details{margin-top:10px}summary{cursor:pointer;color:#166252}
 @media(max-width:999px){nav{overflow-x:auto;justify-content:flex-start}nav button{min-width:72px}nav button:nth-child(4),nav button:nth-child(5){order:2}}
 @media(max-width:560px){nav{display:grid;grid-template-columns:repeat(4,1fr)}nav button{min-width:0}body{padding-bottom:160px}}
 @media(min-width:1000px){nav{overflow-y:auto}}
+.stages{display:flex;flex-wrap:wrap;gap:6px}.stages button{font-size:14px}
+.badge{font-size:13px;font-weight:650;padding:5px 12px;border-radius:20px}
+.state0{background:#ffedc5;color:#754300}.state1{background:#e2ebff;color:#244a95}.state2{background:#d7f6e5;color:#106444}
+.ticket .buyer{background:transparent;color:#106853;padding:0;overflow-wrap:anywhere}
+.ticket ul{list-style:none;padding:0;color:#657079}.done{color:#106444;font-weight:600}
+.ticket .tools{margin:0}.ticket li{padding:5px 0}.ticket small{display:block}
+nav button:nth-child(8){order:0}
+
 

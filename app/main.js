@@ -26,11 +26,11 @@ function seed(){
 }
 function customers(){return [...new Set(data.sales.map(s=>s.customer).filter(Boolean))]}
 function directory(){
- if(page===5)view.innerHTML=customers().map(n=>{
+ if(page===5)view.innerHTML=(clientFilter?'<button class="light" data-clients>← Todos los clientes</button>':'')+(customers().filter(n=>!clientFilter||clientFilter===n).map(n=>{
  const orders=data.sales.filter(s=>s.customer===n)
  const id=conversations().findIndex(c=>c.name===n)
- return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details><summary>Historial</summary>${orders.map(s=>'<p>'+escapeText(s.name)+' × '+(s.quantity||1)+' · '+money(s.price)+'</p>').join('')}</details></section>`
- }).join('')||'Añade un cliente al registrar una venta.'
+ return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${clientFilter?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+data.sales.indexOf(s)+'">'+orderNo(data.sales.indexOf(s))+' · '+(s.status||'Entregado')+'</button> '+escapeText(s.name)+' × '+(s.quantity||1)+' · '+money(s.price)+'</p>').join('')}</details></section>`
+ }).join('')||'Añade un cliente al registrar una venta.')
  if(page===6){
  view.innerHTML='<form class="line" id="vendor"><label>Proveedor<input name="vendorName" required maxlength="60"></label><label>Correo<input type="email" name="email" maxlength="120"></label><button>Añadir proveedor</button></form>'+data.suppliers.map(v=>{
  const list=data.items.filter(r=>r.supplier===v.name)
@@ -44,15 +44,35 @@ function directory(){
  }
  }
 }
+let stage=0, clientFilter='', query=''
+const orderNo=i=>'#'+String(data.sales.length-i).padStart(4,'0')
 function historyPage(){
- view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Ventas y pedidos</h2>'+['Todos',...statuses].map((s,i)=>'<button class="'+(stage===i?'accent':'light')+'" data-stage="'+i+'">'+s+'</button>').join(' ')+
- (data.sales.map((s,i)=>{
+ view.innerHTML='<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>'+ (data.sales.map((s,i)=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${escapeText(s.name)} × ${s.quantity||1}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${i}">Pedido ${orderNo(i)}</button></div>`).join('')||'Aún no hay ventas.')
+}
+function orderList(){
+ const list=data.sales.map((s,i)=>{
  const state=s.status||'Entregado',pos=statuses.indexOf(state)
  if(stage&&stage!==pos+1)return ''
- return `<div class="line"><div><b>${escapeText(s.customer||'Venta sin identificar')}</b><br>${escapeText(s.name)} × ${s.quantity||1}<br><small>${new Date(s.date).toLocaleDateString('es-ES')} · ${state}</small></div>${money(s.price)} ${pos<2?'<button data-advance="'+i+'">Marcar '+statuses[pos+1].toLowerCase()+'</button>':''}</div>`
- }).join('')||'<p>Sin pedidos en este estado.</p>')
+ if(!norm([orderNo(i),s.customer,s.name].join(' ')).includes(norm(query)))return ''
+ const timeline=statuses.map((st,j)=>{
+ const stamp=j===0?s.date:s.events?.[st]
+ return `<li class="${j<=pos?'done':''}">${j<=pos?'✓ ':''}${st} <small>${stamp?new Date(stamp).toLocaleString('es-ES'):j<=pos?'Fecha sin registrar':''}</small></li>`
+ }).join('')
+ return `<section class="ticket"><div class="tools"><b>Pedido ${orderNo(i)}</b><span class="badge state${pos}">${state}</span></div>
+ ${s.customer?'<button class="buyer" data-customer="'+i+'">'+escapeText(s.customer)+' →</button>':'<button class="light" data-assign="'+i+'">Asignar cliente</button>'}
+ <div class="tools"><span>${escapeText(s.name)} × ${s.quantity||1}</span><b>${money(s.price)}</b></div>
+ <div class="tools"><details><summary>Seguimiento · ${new Date(s.date).toLocaleDateString('es-ES')}</summary><ul>${timeline}</ul></details>
+ ${pos<2&&s.customer?'<button data-advance="'+i+'">Marcar '+statuses[pos+1].toLowerCase()+'</button>':''}</div></section>`
+ }).join('')
+ $('#tickets').innerHTML=list||'<p>No hay pedidos con estos filtros.</p>'
 }
-let stage=0
+function orderPage(){
+ view.innerHTML='<input id="findOrder" type="search" aria-label="Buscar pedido" placeholder="Número, cliente o producto"><div class="stages">'+['Todos',...statuses].map((s,i)=>'<button class="'+(stage===i?'accent':'light')+'" data-stage="'+i+'">'+s+' · '+data.sales.filter(r=>!i||(r.status||'Entregado')===s).length+'</button>').join('')+'</div><div id="tickets"></div>'
+ $('#findOrder').value=query
+ $('#findOrder').oninput=e=>{query=e.target.value;orderList()}
+ orderList()
+}
+
 function sample(second){
  return {sales:[],items:[
  {product:'Camiseta',color:'Negra',size:'M',cost:1100,price:second?3000:2500,stock:second?6:1},
@@ -93,6 +113,7 @@ function row(r,i){
 }
 const paths=['M3 10 12 3l9 7v11h-7v-7h-4v7H3Z','M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10','M3 3h3l3 13h10l3-9H7M10 20h1m7 0h1','M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z','M4 4h16v13H9l-5 4ZM8 9h8m-8 4h5']
 paths.push('M4 21v-3a8 6 0 0 1 16 0v3M12 3a4 4 0 1 0 .1 0','M2 5h12v12H2ZM14 9h5l3 5v3h-8M6 17a2 2 0 1 0 .1 0M18 17a2 2 0 1 0 .1 0')
+paths.push('M5 4h14v18H5ZM9 2h6v5H9ZM9 12h6M9 17h4')
 const icon=i=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'
 tabs.forEach((t,i)=>t.innerHTML=icon(i)+'<span>'+t.textContent+'</span>')
 const channels=['Todos','WhatsApp','Instagram']
@@ -186,7 +207,7 @@ function dashboard(items,sales,rows){
 }
 function render(){
  tabs.forEach((t,i)=>t.className=i===page?'active':'')
- $('#title').textContent=['Resumen','Inventario','Ventas','Asistente de prueba','Mensajes','Clientes','Proveedores'][page]
+ $('#title').textContent=['Resumen','Inventario','Ventas','Asistente de prueba','Mensajes','Clientes','Proveedores','Pedidos'][page]
  const unread=conversations().filter(c=>!c.read).length
  tabs[4].innerHTML=icon(4)+'<span>Mensajes</span>'+(unread?'<b>'+unread+'</b>':'')
  if(page===4)inbox()
@@ -196,7 +217,8 @@ function render(){
  if(page===0)dashboard(items,sales,rows)
  if(page===1)view.innerHTML='<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div><h2>'+items.length+' variantes</h2>'+rows.join('')
  if(page===2)historyPage()
- if(page>=5)directory()
+ if(page===7)orderPage()
+ if(page===5||page===6)directory()
  if(page===3){
  view.innerHTML='<form id="query"><label>Producto, color y talla<input required value="¿Queda camiseta negra en talla M?"></label><button>Consultar</button></form><p class="line" id="reply" role="status"></p><p>Simulación por palabras clave. Sin IA ni envío de mensajes.</p>'
  $('#query').onsubmit=e=>{e.preventDefault();$('#reply').textContent=answer(items,$('#query input').value)}
@@ -227,11 +249,18 @@ view.onclick=e=>{
  if('channel' in action){filter=Number(action.channel);selected=-1;render();return}
  if('back' in action){selected=-1;render();return}
  if('chat' in action){if(page!==4)filter=0;updateChat(Number(action.chat));window.scrollTo(0,0);return}
+ if('order' in action){page=7;stage=0;query=orderNo(Number(action.order));render();window.scrollTo(0,0);return}
+ if('customer' in action||'clients' in action){clientFilter=data.sales[action.customer]?.customer||'';page=5;render();window.scrollTo(0,0);return}
+ if('assign' in action){
+ const name=prompt('Nombre del cliente')?.trim()
+ if(name&&name.length<=100){const next=structuredClone(data);next.sales[action.assign].customer=name;save(next)}
+ return
+ }
  if('stage' in action){stage=Number(action.stage);render();return}
  if('advance' in action){
  const next=structuredClone(data),order=next.sales[action.advance]
  const status=statuses[statuses.indexOf(order.status)+1]
- if(status&&confirm('¿Marcar como '+status.toLowerCase()+'?')){order.status=status;save(next)}
+ if(status&&confirm('¿Marcar como '+status.toLowerCase()+'?')){order.status=status;order.events={...order.events,[status]:Date.now()};save(next)}
  return
  }
  const {edit,sell}=e.target.dataset
@@ -245,6 +274,7 @@ view.onclick=e=>{
  qty.oninput()
  form.onsubmit=event=>{
  event.preventDefault()
+ if(!form.elements.customer.value.trim())return alert('Indica el cliente del pedido.')
  const next=sale(data,sell,Number(qty.value),form.elements.customer.value)
  if(!next)return alert('Cantidad no disponible.')
  $('#order').close();save(next)
@@ -269,7 +299,7 @@ editor.onsubmit=e=>{
  next.items[index<0?next.items.length:index]=r
  $('dialog').close();save(next)
 }
-tabs.forEach((t,i)=>t.onclick=()=>{page=i;render();window.scrollTo(0,0)})
-$('#shop').onchange=()=>{stage=0;selected=-1;filter=0;load()}
+tabs.forEach((t,i)=>t.onclick=()=>{page=i;stage=0;query=clientFilter="";render();window.scrollTo(0,0)})
+$('#shop').onchange=()=>{stage=0;query=clientFilter="";selected=-1;filter=0;load()}
 load()
 if(location.protocol==='http:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>$('#status').textContent='Modo sin conexión no disponible.')
