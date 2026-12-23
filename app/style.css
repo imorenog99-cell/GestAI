@@ -95,3 +95,15 @@ textarea{display:block;width:100%;min-height:80px;margin:6px 0 16px;font:inherit
 #countStock select,#purchase select{margin:0;max-width:100%}
 #countStock label,#purchase label{min-width:0}
 #loginBtn{font-size:13px;margin:0 12px 8px 0}
+#variants>details{background:white;border:1px solid #dce6e3;border-radius:16px;padding:4px 14px}
+#variants summary{display:flex;align-items:center;gap:12px;padding:14px 0;list-style:none;color:#142f31}
+#variants summary::-webkit-details-marker{display:none}
+#variants summary:before{content:'›';font-size:22px;line-height:1;color:#147967}
+#variants details[open]>summary:before{transform:rotate(90deg)}
+#variants summary b{overflow-wrap:anywhere;min-width:0}
+#variants summary span{color:#547069;font-size:13px}
+#variants summary strong{margin-left:auto;background:#ddf6e8;color:#115945;padding:5px 10px;border-radius:20px;white-space:nowrap;font-size:14px;letter-spacing:0}
+#variants details details{border-top:1px solid #e6edeb;margin:0 0 0 18px}
+#variants details details summary strong{background:#edf1f7;color:#364862}
+#variants .line{box-shadow:none;background:#f7faf9}
+@media(max-width:520px){#variants summary{gap:7px;flex-wrap:wrap}#variants details details{margin-left:6px}#variants .line button{font-size:13px}}

@@ -166,7 +166,7 @@ $('#signin').onsubmit=async e=>{
  try{
  const result=await api('login',Object.fromEntries(new FormData(form)))
  form.reset();$('#auth').close()
- cloud=result;data=result.state;page=0;selected=-1;filter=stage=0;clientFilter=query=''
+ clearInventoryView();cloud=result;data=result.state;page=0;selected=-1;filter=stage=0;clientFilter=query=''
  $('#shop').hidden=true
  $('#loginBtn').textContent='Salir'
  $('#context').textContent=result.name+' · Piloto'
@@ -319,8 +319,48 @@ async function shareItem(r){
  prompt('Copia la ficha para WhatsApp o Instagram. Si hay foto, adjunta el archivo descargado.',text)
  }catch(err){if(err.name!=='AbortError')prompt('Copia la ficha',text)}
 }
+const expandedGroups=new Set()
+let inventorySearch=''
+function clearInventoryView(){expandedGroups.clear();inventorySearch=''}
+function groupInventory(items,search=''){
+ const words=norm(search).split(' ').filter(Boolean)
+ const products=new Map()
+ items.forEach((r,i)=>{
+ const text=norm([r.product,r.color,r.supplier||''].join(' '))
+ if(!words.every(w=>norm(r.size)===w||(!/^(xxs|xs|s|m|l|xl|xxl|\d+)$/.test(w)&&text.includes(w))))return
+ const p=norm(r.product),c=norm(r.color)
+ if(!products.has(p))products.set(p,{name:r.product,stock:0,colors:new Map()})
+ const product=products.get(p)
+ if(!product.colors.has(c))product.colors.set(c,{name:r.color,stock:0,indices:[]})
+ const color=product.colors.get(c)
+ color.indices.push(i)
+ color.stock+=r.stock;product.stock+=r.stock
+ })
+ return products
+}
+function inventoryTree(items,rows,search){
+ const products=groupInventory(items,search)
+ const start=(id,name,info,stock)=>`<details data-group="${encodeURIComponent(JSON.stringify(id))}" ${norm(search)||expandedGroups.has(encodeURIComponent(JSON.stringify(id)))?'open':''}><summary><b>${escapeText(name)}</b><span>${info}</span><strong>${stock} ud.</strong></summary>`
+ const sizes=['XXS','XS','S','M','L','XL','XXL','XXXL']
+ const compare=(i,j)=>{
+ const a=items[i].size.toUpperCase(),b=items[j].size.toUpperCase()
+ return sizes.includes(a)&&sizes.includes(b)?sizes.indexOf(a)-sizes.indexOf(b):a.localeCompare(b,'es',{numeric:true})
+ }
+ let html=''
+ for(const [p,product] of products){
+ const n=product.colors.size
+ html+=start([p],product.name,n===1?'1 color':n+' colores',product.stock)
+ for(const [c,color] of product.colors){
+ const count=color.indices.length
+ html+=start([p,c],color.name,count===1?'1 talla':count+' tallas',color.stock)
+ html+=color.indices.sort(compare).map(i=>rows[i]).join('')+'</details>'
+ }
+ html+='</details>'
+ }
+ return html||'<p>Sin coincidencias</p>'
+}
 function row(r,i){
- return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(label(r))+'</b><br>'+money(r.price)+' · <span class="'+(r.stock<=2?'low':'')+'">'+r.stock+' ud.</span></div>'+
+ return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(page===1?'Talla '+r.size:label(r))+'</b><br>'+money(r.price)+' · <span class="'+(r.stock<=2?'low':'')+'">'+r.stock+' ud.</span></div>'+
  (page===1?'<button class="light" data-hold="'+i+'">'+(r.stock?'Reservar':'Lista de espera')+'</button><button class="light" data-share="'+i+'">Compartir</button><button class="light" data-edit="'+i+'">Editar</button>':'')+
  '<button data-sell="'+i+'" '+(r.stock?'':'disabled')+'>'+(r.stock?'Vender':'Agotado')+'</button></div>'
 }
@@ -392,7 +432,7 @@ function updateChat(id,msg,toggle=false){
 let days=7, mode='price'
 function resetDemo(){
  if(cloud||!confirm('¿Restablecer solo la tienda de prueba seleccionada? Se perderán sus cambios y mensajes locales.'))return
- localStorage.removeItem(key());localStorage.removeItem(chatKey())
+ clearInventoryView();localStorage.removeItem(key());localStorage.removeItem(chatKey())
  selected=-1;filter=stage=0;clientFilter=query='';page=0;load()
 }
 function dashboard(items,sales,rows){
@@ -475,10 +515,20 @@ function render(){
  const rows=items.map(row)
 
  if(page===0)dashboard(items,sales,rows)
- if(page===1)view.innerHTML='<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel()+'<h2>'+items.length+' variantes</h2><input id="findItem" type="search" placeholder="Buscar por producto, talla, color o proveedor" aria-label="Buscar inventario"><div id="variants">'+rows.join('')+'</div>'
- if(page===1)$('#findItem').oninput=e=>{
- const words=norm(e.target.value).split(' ')
- $('#variants').innerHTML=rows.filter((_,i)=>words.every(w=>norm(label(items[i])+' '+(items[i].supplier||'')).includes(w))).join('')||'Sin coincidencias'
+ if(page===1)view.innerHTML='<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel()+'<h2>'+groupInventory(items).size+' productos · '+items.length+' variantes</h2><input id="findItem" type="search" placeholder="Buscar por producto, talla, color o proveedor" aria-label="Buscar inventario"><div id="variants">'+inventoryTree(items,rows,inventorySearch)+'</div>'
+ if(page===1){
+ const input=$('#findItem'),tree=$('#variants')
+ input.value=inventorySearch
+ input.oninput=()=>{
+ inventorySearch=input.value
+ tree.innerHTML=inventoryTree(items,rows,inventorySearch)
+ }
+ tree.addEventListener?.('toggle',e=>{
+ const id=e.target.dataset.group
+ if(!id||inventorySearch||!e.target.isConnected)return
+ if(e.target.open)expandedGroups.add(id)
+ else expandedGroups.delete(id)
+ },true)
  }
  if(page===1)$('#countStock').onsubmit=e=>{
  e.preventDefault()
@@ -620,6 +670,6 @@ editor.onsubmit=async e=>{
  $('dialog').close();save(next)
 }
 tabs.forEach((t,i)=>t.onclick=()=>{page=i;stage=0;query=clientFilter="";render();window.scrollTo(0,0)})
-$('#shop').onchange=()=>{stage=0;query=clientFilter="";selected=-1;filter=0;load()}
+$('#shop').onchange=()=>{clearInventoryView();stage=0;query=clientFilter="";selected=-1;filter=0;load()}
 load()
 if(location.protocol==='http:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>$('#status').textContent='Modo sin conexión no disponible.')
