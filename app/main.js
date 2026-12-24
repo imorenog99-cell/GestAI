@@ -14,8 +14,10 @@ function render(){
  if(page===8)reportView()
  if(page===0)dashboard(data.items,activeSales(data))
  if(configs[page]){
- const actions=page===1?'<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+(cloud?'':countPanel())+holdPanel():
- page===2?'<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>':''
+ const exportButton='<button class="accent" data-export>↓ Descargar Excel</button>'
+ const actions=page===1?'<div class="tools"><button data-edit="-1">+ Añadir variante</button>'+exportButton+'</div>'+(cloud?'':countPanel())+holdPanel():
+ page===2?'<div class="tools"><button onclick="tabs[1].click()">Registrar venta</button>'+exportButton+'</div><h2>Historial de ventas</h2>':
+ page===7?'<div class="tools">'+exportButton+'</div>':''
  view.innerHTML=filterUI()+(page===5&&!cloud?'<small>Los historiales antiguos con el mismo nombre no se pueden separar automáticamente.</small>':'')+actions+'<div id="results"></div>'
  }
  if(page===1)bindInventory()
@@ -66,7 +68,9 @@ view.onclick=e=>{
    load()
    const shop=cloud?.name||$('#shop').selectedOptions[0].textContent
    const date=new Date().toLocaleDateString('sv-SE')
-   return downloadBook(inventoryBook(data.items,shop,date),'Inventario-'+shop.replaceAll(' ','-')+'-'+date)
+   const title=page===2?'Ventas':page===7?'Pedidos':'Inventario'
+   const book=page===1?inventoryBook(data.items,shop,date):salesBook(data,title,shop,date)
+   return downloadBook(book,title+'-'+shop.replaceAll(' ','-')+'-'+date)
  }
  if('refresh' in action){refreshMessages();return}
  if('human' in action){updateChat(selected,null,true);return}
