@@ -100,11 +100,13 @@ function filtered(p,db=data,f=prefs(p)){
  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-[0,0,6,29][f.pick])
  const until=f.to?new Date(f.to+'T00:00:00'):null
  if(until)until.setDate(until.getDate()+1)
+ const from=f.from?+new Date(f.from+'T00:00:00'):0
  rows=db.sales.map((r,i)=>({...r,i})).filter(s=>{
  if(!matches([s.orderNumber,s.customer,s.customerId,s.name].join(' '),f.q))return false
+ if(s.date<from||until&&s.date>=until)return false
  if(p===2&&s.status==='Anulado')return false
  if(p===7)return !f.pick||(s.status||'Entregado')===statuses[f.pick-1]
- return (!f.pick||s.date>=+start&&s.date<=Date.now())&&(!f.from||s.date>=+new Date(f.from+'T00:00:00'))&&(!until||s.date<+until)
+ return (!f.pick||s.date>=+start&&s.date<=Date.now())
  })
  }
  return rows.sort(compareBy(f.sort))
@@ -123,7 +125,7 @@ function compareBy(key){
 function filterUI(){
  const [,placeholder,sorts,choices]=configs[page],f=prefs(page)
  const options=(pairs,key)=>pairs.map(([v,t])=>'<option value="'+v+'" '+(v===key?'selected':'')+'>'+escapeText(t)+'</option>').join('')
- const extra=page===1?'<label>Proveedor<select id="supplierFilter">'+options([['','Todos'],...data.suppliers.map((v,i)=>[String(i),v.name])],String(data.suppliers.findIndex(v=>v.name===f.supplier)))+'</select></label>':page===2?'<label>Desde<input id="from" type="date"></label><label>Hasta<input id="to" type="date"></label>':''
+ const extra=page===1?'<label>Proveedor<select id="supplierFilter">'+options([['','Todos'],...data.suppliers.map((v,i)=>[String(i),v.name])],String(data.suppliers.findIndex(v=>v.name===f.supplier)))+'</select></label>':(page===2||page===7)?'<label>Desde<input id="from" type="date"></label><label>Hasta<input id="to" type="date"></label>':''
  return `<section class="searchBox"><input id="lookup" type="search" aria-label="${placeholder}" placeholder="${placeholder}">
  <div class="tools"><label>Ordenar por<select id="sort">${options(sorts.map(k=>[k,sortNames[k]]),f.sort)}</select></label>${extra}</div>
  <div class="stages">${choices.map((t,i)=>'<button data-pick="'+i+'" aria-pressed="'+(i===f.pick)+'" class="'+(i===f.pick?'accent':'light')+'">'+t+'</button>').join('')}</div>
@@ -146,7 +148,7 @@ function bindFilters(){
  bind('lookup','q')
  $('#sort').onchange=e=>{f.sort=e.target.value;update()}
  if(page===1)$('#supplierFilter').onchange=e=>{f.supplier=data.suppliers[e.target.value]?.name||'';update()}
- if(page===2){bind('from','from');bind('to','to')}
+ if(page===2||page===7){bind('from','from');bind('to','to')}
  update()
 }
 const orderLink=(s,title)=>'<button class="light" data-order="'+s.orderNumber+'">'+title+'</button>'

@@ -215,3 +215,5 @@ assert.equal(run('reportRows(cancelled,1)[2][1]'),0)
 
 assert.equal(run('needsStock({stock:4,minimum:5})'),true)
 assert.equal(run('needsStock({stock:4,minimum:2})'),false)
+
+assert.equal(run("filtered(7,{sales:['2026-01-01','2026-01-07','2026-01-08','2026-01-06'].map((d,i)=>({date:+new Date(d+'T23:59:59'),status:i===3?'Enviado':'Pendiente'}))},{q:'',pick:1,sort:'recent',from:'2026-01-01',to:'2026-01-07'}).length"),2)
