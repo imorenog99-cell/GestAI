@@ -15,7 +15,7 @@ function seed(){
  const price=[2500,6900,4990,3400,3900,4500,2800,8900,3700,6200,5400,7900][i]
  for(const color of (i%2?['Blanco','Arena']:['Negra','Azul'])){
  for(const size of (i%6===1?['38','39','40','41']:['S','M','L','XL'])){
- items.push({product,color,size,price,cost:Math.round(price*.44),stock:(items.length*17+9)%43,supplier:suppliers[i%6].name})
+ items.push({sku:"MC-"+String(items.length+1).padStart(4,"0"),product,color,size,price,cost:Math.round(price*.44),stock:(items.length*17+9)%43,supplier:suppliers[i%6].name})
  }} })
  const sales=Array.from({length:240},(_,i)=>{
  const r=items[(i*37+Math.floor(i/7))%items.length],quantity=1+(i%5===0?2:i%3===0?1:0)
@@ -320,9 +320,17 @@ function load(){
  raw=localStorage.getItem(key())
  data=raw===null?($('#shop').selectedIndex===2?seed():sample($('#shop').selectedIndex)):JSON.parse(raw)
  data.suppliers??=[]
+ let addedSku=false
+ if($('#shop').selectedIndex===2&&data.items.some(r=>r.sku===undefined)){
+  const codes=new Map(seed().items.map(r=>[label(r),r.sku]))
+  for(const r of data.items)if(r.sku===undefined){
+   r.sku=codes.get(label(r))||''
+   addedSku=true
+  }
+ }
  const migrate=migrateLocalClients(data)||data.sales.some(s=>!s.orderNumber)
  numberOrders(data)
- if(migrate||raw===null&&$('#shop').selectedIndex===2){raw=JSON.stringify(data);localStorage.setItem(key(),raw)}
+ if(addedSku||migrate||raw===null&&$('#shop').selectedIndex===2){raw=JSON.stringify(data);localStorage.setItem(key(),raw)}
  render()
  }catch{view.textContent='No se pueden leer los datos. Abre la app desde el inicio local y permite el almacenamiento.'}
 }
@@ -895,6 +903,7 @@ editor.onsubmit=async e=>{
  const r=Object.fromEntries(new FormData(editor))
  for(const k of ['product','color','size']){r[k]=r[k].trim();if(!r[k])return $('#error').textContent='Completa los campos.'}
  if(data.items.some((x,i)=>i!==index&&norm(label(x))===norm(label(r))))return $('#error').textContent='Esta variante ya existe.'
+ r.sku=r.sku.trim()
  r.cost=Math.round(r.cost*100);r.price=Math.round(r.price*100);r.stock=Number(r.stock);r.minimum=Number(r.minimum)
  const photo=$('#photoFile').files[0]
  if(index>=0&&data.items[index].photo)r.photo=data.items[index].photo
