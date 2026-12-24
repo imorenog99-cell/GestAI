@@ -1,4 +1,4 @@
-# GestAI · Gestión interna
+# GestIA · Gestión interna
 
 ## Finalidad
 
@@ -8,7 +8,7 @@ El inventario muestra stock por producto, color y talla y señala qué reponer.
 El dueño registra una venta con cantidad y cliente tras realizarla fuera de la aplicación y sigue el pedido.  
 Mensajes reúne conversaciones simuladas y un asistente que solo confirma datos disponibles.
 
-GestAI no procesa cobros ni realiza facturación o contabilidad. Esta versión utiliza Vanilla JS y almacenamiento local con datos ficticios.
+GestIA no procesa cobros ni realiza facturación o contabilidad. Esta versión utiliza Vanilla JS y almacenamiento local con datos ficticios.
 
 ## Navegación
 
@@ -90,3 +90,14 @@ Pasaron node test.cjs y node backend.test.cjs. En Chrome se usó una copia aisla
 - Se abrió el detalle del 24 de diciembre, el del día 18 con filtro de variante en móvil y un día sin ventas en Lino Studio.
 - Variante TEST-88 con 8 unidades y precio editado de 18 a 20 €. Tras vender 2 y recargar quedaron 6. El pedido #0241 se encontró por número después de registrar #0242. Con 4 unidades, mínimo 5 activó la alerta y 2 la retiró. Las anulaciones devolvieron 4 → 6 → 8. Borrado bloqueado con ventas y permitido sin ventas en la copia de Lino Studio.
 - Del 12 al 18 de diciembre hubo 56 pedidos. En móvil del 18 al 24 hubo 58 con las dos ventas de prueba, 7 pendientes tras la primera anulación. Limpiar recuperó la lista. Se comprobaron SKU, mínimo, aviso del asistente, las seis consultas y restablecimiento a 240 pedidos.
+
+## Identidad visual de GestIA
+
+La cabecera, el menú lateral, el título y el manifiesto muestran GestIA. El icono vectorial usa el mismo azul que las acciones principales. Se mantienen los textos de los controles y el orden de las pestañas.
+
+- Fondo #F6F7F8, cabecera y navegación #0F2A44, acento #2563EB y fondo secundario #EFF6FF.
+- Tarjetas blancas #FFFFFF con bordes #E5E7EB, radio de 8 px, sombra suave y separación de 12 px. Tipografía del sistema, texto principal #111827 y secundario #526174.
+- Correcto #166534 sobre #DCFCE7, aviso #854D0E sobre #FEF3C7, error o anulación #991B1B sobre #FEE2E2. Gráficos en azul con segunda serie #A9C8FC.
+- Contraste calculado de blanco sobre cabecera 14,63:1, blanco sobre botón azul 5,17:1 y secundario sobre fondo de página 5,90:1.
+
+En Chrome se revisaron Inicio, Inventario, Registrar ventas, Pedidos, Mensajes, Clientes, Proveedores, Asistente e Informe en marcos de 1366 y 375 px. No se detectó desbordamiento horizontal de página ni recortes en los controles medidos. A 375 px la marca y el selector quedan en una fila con al menos 17 px entre ellos. Pasaron node test.cjs y node backend.test.cjs.

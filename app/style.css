@@ -161,7 +161,23 @@ button[data-sell],#checkout button:not(.light),#editor button:not(.light){min-he
  .stages button{flex:1 1 44%}
 }
 @media(max-width:560px){
- #shop{font-size:14px}
+ header{gap:8px;padding:12px 10px;margin:12px 0;flex-wrap:wrap}
+ header img{width:32px;height:32px}
+ .brand{font-size:23px}
+ #shop{font-size:14px;padding:8px;min-height:44px;max-width:100%;width:174px}
+ .grid article strong{font-size:clamp(17px,5vw,21px)}
+ .contact{flex-wrap:wrap}
+ .contact .preview{min-width:100px}
+ .contact em{font-size:11px}
+ #respond{flex-wrap:wrap}
+ #respond input{flex:1 1 165px}
+ .tools button,.line button{max-width:100%;white-space:normal}
+ .searchBox .tools select{width:100%}
+ #mode,#days{max-width:100%}
+ #query input{font-size:14px}
+ nav button{font-size:clamp(10px,2.85vw,13px)}
+ nav button b{right:1px}
+ nav button span{max-width:100%}
  .searchBox #lookup{font-size:14px}
  .searchBox #lookup::placeholder{font-size:13px}
 }
