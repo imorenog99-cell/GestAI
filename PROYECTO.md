@@ -42,3 +42,9 @@ Se abrió una copia aislada de Moda Centro en ocho marcos de 375 píxeles. En ca
 | Asistente | 0 px | 44 px |
 
 Las acciones principales se ajustaron a 48 px y los gráficos ofrecen selección del día para evitar pulsar barras estrechas. Se revisó el diseño en Chrome de escritorio con ancho móvil, sin emular un teléfono físico.
+
+## Fotos y configuración
+
+En la demo, cada variante guarda una imagen JPEG en base64 dentro de localStorage. Se admiten JPEG, PNG y WebP de hasta 5 MB de entrada. La aplicación reduce el lado largo a 420 px como máximo y vuelve a reducirlo hasta que la URL de datos ocupa como máximo 49 152 caracteres ASCII. Esto limita cada imagen, pero el navegador conserva una cuota total. Se probó en Chrome con el PNG de 512 px del proyecto. Tras recargar, la foto seguía en la variante y ocupaba 4 723 caracteres. En Supabase se usará Storage y la base de datos solo guardará la referencia. Storage no está implementado.
+
+El origen autorizado por defecto es http://127.0.0.1:4173. APP_ORIGIN permite otro origen exacto sin barra final. APP_HOST permite indicar el host recibido, con puerto si corresponde. Por defecto se deduce del origen. PORT ajusta el puerto interno. El servidor sigue escuchando en loopback y requiere un proxy para acceso externo.

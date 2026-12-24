@@ -338,7 +338,6 @@ function showCart(first){
  }
  buyers.onchange()
  const discount=()=>Math.round(100*Number(form.elements.discount.value))
- const discount=()=>Math.round(100*Number(form.elements.discount.value))
  function total(){
  const sum=basket.reduce((v,l)=>v+data.items[l.i].price*l.quantity,0)
  $('#amount').textContent='Subtotal '+money(sum)+' · Total '+money(sum-discount())
@@ -405,13 +404,23 @@ function holdPanel(){
 function photoTag(r){
  return /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(r.photo)?'<img class="productPhoto" alt="Foto del producto" src="'+r.photo+'">':''
 }
+const photoLimit=48*1024
 async function resizePhoto(file){
- if(!file||file.size>10000000)throw Error('photo')
- const img=await createImageBitmap(file)
- const ratio=Math.min(1,420/Math.max(img.width,img.height)),canvas=document.createElement('canvas')
- canvas.width=Math.round(img.width*ratio);canvas.height=Math.round(img.height*ratio)
- canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close()
- return canvas.toDataURL('image/jpeg',.72)
+ if(!file||file.size>5000000||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('photo')
+ const img=await createImageBitmap(file),canvas=document.createElement('canvas')
+ try{
+ for(const side of [420,336,252,168]){
+ const ratio=Math.min(1,side/Math.max(img.width,img.height))
+ canvas.width=Math.max(1,Math.round(img.width*ratio))
+ canvas.height=Math.max(1,Math.round(img.height*ratio))
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height)
+ ctx.drawImage(img,0,0,canvas.width,canvas.height)
+ const photo=canvas.toDataURL('image/jpeg',.72)
+ if(photo.length<=photoLimit&&photo.startsWith('data:image/jpeg;base64,'))return photo
+ }
+ throw Error('photo')
+ }finally{img.close()}
 }
 async function shareItem(r){
  const text=label(r)+' · '+money(r.price)+(r.stock?' · Disponible':' · Agotado')
@@ -781,8 +790,9 @@ editor.onsubmit=async e=>{
  r.cost=Math.round(r.cost*100);r.price=Math.round(r.price*100);r.stock=Number(r.stock)
  const photo=$('#photoFile').files[0]
  if(index>=0&&data.items[index].photo)r.photo=data.items[index].photo
+ if(photo&&cloud)return $('#error').textContent='Las fotos están disponibles en la demo local.'
  if(photo){
- try{r.photo=await resizePhoto(photo)}catch{return $('#error').textContent='Usa una imagen válida de menos de 10 MB.'}
+ try{r.photo=await resizePhoto(photo)}catch{return $('#error').textContent='Usa una foto JPEG, PNG o WebP de hasta 5 MB.'}
  }
  if(!$('#editor').closest('dialog').open)return
  const next=index>=0&&r.stock!==data.items[index].stock?countStock(data,index,r.stock,'Edición de variante'):structuredClone(data)
