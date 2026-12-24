@@ -767,7 +767,7 @@ function render(){
  if(configs[page]){
  const actions=page===1?'<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel():
  page===2?'<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>':''
- view.innerHTML=filterUI()+actions+'<div id="results"></div>'
+ view.innerHTML=filterUI()+(page===5&&!cloud?'<small>Los historiales antiguos con el mismo nombre no se pueden separar automáticamente.</small>':'')+actions+'<div id="results"></div>'
  }
  if(page===1){
  $('#results').addEventListener?.('toggle',e=>{

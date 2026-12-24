@@ -58,3 +58,7 @@ Pasaron node test.cjs y node backend.test.cjs. En Chrome, la camiseta negra M pa
 ## Asistente
 
 Mensajes → Asistente ejecuta answer en el navegador sobre datos locales. No llama a OpenAI. Solo una petición explícita al backend autenticado /api/ask invoca assistant.cjs con los datos de la tienda. Requiere una clave de OpenAI en el servidor para consultar el modelo. Sin ella devuelve una derivación.
+
+## Aviso de Clientes
+
+Los historiales antiguos con el mismo nombre no se pueden separar automáticamente. La demo conserva la agrupación original y muestra este aviso. Para homónimos nuevos elige Nuevo cliente.
