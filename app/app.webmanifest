@@ -1,6 +1,6 @@
 {
-  "name": "APP Gestión",
-  "short_name": "Gestión",
+  "name": "GestIA",
+  "short_name": "GestIA",
   "start_url": "./",
   "display": "standalone",
   "theme_color": "#142f31",

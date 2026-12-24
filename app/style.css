@@ -56,7 +56,7 @@ em{display:inline-block;font:600 11px system-ui;padding:3px 6px;border-radius:8p
 @media(min-width:1000px){
 body{padding:0 3vw 50px calc(220px + 3vw)}
 nav{inset:0 auto 0 0;width:220px;transform:none;flex-direction:column;align-items:stretch;border-radius:0;padding:36px 16px;gap:8px}
-nav:before{content:'APP Gestión';font-weight:750;color:#cff78a;font-size:23px;margin:0 12px 38px}
+nav:before{content:'GestIA';font-weight:750;color:#cff78a;font-size:27px;letter-spacing:-.04em;margin:0 12px 38px}
 nav button{flex:none;flex-direction:row;justify-content:flex-start;padding:14px;gap:14px;font-size:15px}
 nav button b{position:static;margin-left:auto}
 header{margin-bottom:20px;padding:14px 0}
@@ -158,3 +158,5 @@ button[data-sell],#checkout button:not(.light),#editor button:not(.light){min-he
 
 #period,#detailProduct{display:block;max-width:100%;margin:5px 0}
 #detailProduct{width:100%}
+
+.brand{font-size:26px;font-weight:800;letter-spacing:-.04em;line-height:1.2;white-space:nowrap}
