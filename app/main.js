@@ -69,11 +69,18 @@ const configs={
  7:['pedidos','Número, cliente o producto',[...salesSort,'number'],['Todos',...statuses]]
 }
 function prefs(p){return filters[p]??={q:'',sort:configs[p][2][0],pick:0,supplier:'',from:'',to:''}}
-function matches(value,q){return fold(q).split(' ').every(w=>fold(value).includes(w))}
+function matches(value,q,variant){
+ const text=fold(value)
+ return fold(q).split(' ').every(w=>{
+ if(variant&&/^(xxs|xs|s|m|l|xl|xxl|\d+)$/.test(w))return fold(variant.size)===w||fold(variant.sku)===w
+ return text.includes(w)
+ })
+}
+const matchesItem=(r,q)=>matches([r.product,r.color,r.size,r.supplier,r.sku].join(' '),q,r)
 function filtered(p,db=data,f=prefs(p)){
  let rows
  if(p===1)rows=db.items.map((r,i)=>({...r,i,name:label(r)})).filter(r=>
- fold(f.q).split(' ').every(w=>fold(r.size)===w||fold(r.sku)===w||(!/^(xxs|xs|s|m|l|xl|xxl|\d+)$/.test(w)&&fold([r.name,r.supplier,r.sku].join(' ')).includes(w)))&&
+ matchesItem(r,f.q)&&
  (!f.supplier||r.supplier===f.supplier)&&[true,r.stock>0,r.stock>0&&r.stock<=2,r.stock===0][f.pick])
  if(p===5){
  const clients=new Map()
@@ -97,28 +104,21 @@ function filtered(p,db=data,f=prefs(p)){
  return (!f.pick||s.date>=+start&&s.date<=Date.now())&&(!f.from||s.date>=+new Date(f.from+'T00:00:00'))&&(!until||s.date<+until)
  })
  }
- const abc=(a,b)=>String(a||'').localeCompare(String(b||''),'es',{numeric:true,sensitivity:'base'})
- return rows.sort((a,b)=>{
- switch(f.sort){
- case 'za':return abc(b.name,a.name)
- case 'buyer':return abc(a.customer,b.customer)
- case 'buyerDesc':return abc(b.customer,a.customer)
- case 'number':return abc(a.orderNumber,b.orderNumber)
- case 'high':case 'expensive':case 'spent':return b.price-a.price
- case 'low':case 'cheap':case 'least':return a.price-b.price
- case 'many':return b.stock-a.stock
- case 'few':return a.stock-b.stock
- case 'recent':return b.date-a.date
- case 'old':return a.date-b.date
- case 'orders':return b.orders.length-a.orders.length
- case 'variants':return b.list.length-a.list.length
- case 'units':return a.units-b.units
- default:return abc(a.name,b.name)
- }
- })
+ return rows.sort(compareBy(f.sort))
+}
+const collator=new Intl.Collator('es',{numeric:true,sensitivity:'base'})
+const sortFields={
+ az:'name',za:'name',buyer:'customer',buyerDesc:'customer',number:'orderNumber',
+ high:'price',low:'price',expensive:'price',cheap:'price',spent:'price',least:'price',
+ many:'stock',few:'stock',recent:'date',old:'date',units:'units',orders:'orders',variants:'list'
+}
+function compareBy(key){
+ const direction=['za','buyerDesc','high','expensive','spent','many','recent','orders','variants'].includes(key)?-1:1
+ const value=row=>{const field=row[sortFields[key]];return Array.isArray(field)?field.length:field}
+ return (a,b)=>direction*collator.compare(value(a)??'',value(b)??'')
 }
 function filterUI(){
- const [noun,placeholder,sorts,choices]=configs[page],f=prefs(page)
+ const [,placeholder,sorts,choices]=configs[page],f=prefs(page)
  const options=(pairs,key)=>pairs.map(([v,t])=>'<option value="'+v+'" '+(v===key?'selected':'')+'>'+escapeText(t)+'</option>').join('')
  const extra=page===1?'<label>Proveedor<select id="supplierFilter">'+options([['','Todos'],...data.suppliers.map((v,i)=>[String(i),v.name])],String(data.suppliers.findIndex(v=>v.name===f.supplier)))+'</select></label>':page===2?'<label>Desde<input id="from" type="date"></label><label>Hasta<input id="to" type="date"></label>':''
  return `<section class="searchBox"><input id="lookup" type="search" aria-label="${placeholder}" placeholder="${placeholder}">
@@ -146,24 +146,25 @@ function bindFilters(){
  if(page===2){bind('from','from');bind('to','to')}
  update()
 }
+const orderLink=(s,title)=>'<button class="light" data-order="'+s.orderNumber+'">'+title+'</button>'
+const cardList=(list,card)=>{$('#results').innerHTML=list.map(card).join('')}
 function directoryList(list){
- if(page===5)$('#results').innerHTML=list.map(({id:customerId,name:n,orders})=>{
- const id=conversations().findIndex(c=>c.customerId===customerId)
- return `<section><div class="tools"><b>${escapeText(clientLabel({name:n,id:customerId}))}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${prefs(5).exact?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+s.orderNumber+'">'+s.orderNumber+' · '+escapeText(s.status||'Entregado')+'</button> '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
- }).join('')
- if(page===6)$('#results').innerHTML=list.map(v=>{
- const list=v.list
- return `<section><h2>${escapeText(v.name)}</h2>${escapeText(v.email)}<p>${list.length} variantes · ${list.reduce((t,r)=>t+r.stock,0)} unidades · ${list.filter(r=>r.stock<=2).length} por reponer</p><details><summary>Ver productos</summary>${list.map(r=>'<p>'+escapeText(label(r))+' · '+r.stock+' ud.</p>').join('')}</details></section>`
- }).join('')
+ const chatIds=page===5&&new Map(conversations().map(c=>[c.customerId,c.id]))
+ if(page===5)cardList(list,({id:customerId,name:n,orders,price})=>{
+ const id=chatIds.get(customerId)??-1
+ return `<section><div class="tools"><b>${escapeText(clientLabel({name:n,id:customerId}))}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(price)}<details ${prefs(5).exact?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p>'+orderLink(s,s.orderNumber+' · '+escapeText(s.status||'Entregado'))+' '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
+ })
+ if(page===6)cardList(list,({name,email,list,units})=>{
+ return `<section><h2>${escapeText(name)}</h2>${escapeText(email)}<p>${list.length} variantes · ${units} unidades · ${list.filter(r=>r.stock<=2).length} por reponer</p><details><summary>Ver productos</summary>${list.map(r=>'<p>'+escapeText(label(r))+' · '+r.stock+' ud.</p>').join('')}</details></section>`
+ })
 
 }
 function directory(){
- if(page===6){
  view.innerHTML+=purchasePanel()+'<form class="line" id="vendor"><label>Proveedor<input name="vendorName" required maxlength="60"></label><label>Correo<input type="email" name="email" maxlength="120"></label><button>Añadir proveedor</button></form>'
  if($('#purchase'))$('#purchase').onsubmit=e=>{
  e.preventDefault()
- const f=e.target.elements,next=purchase(data,Number(f.variant.value),Number(f.qty.value))
- if(next)save(next)
+ const f=e.target.elements
+ save(purchase(data,Number(f.variant.value),Number(f.qty.value)))
  }
  $('#vendor').onsubmit=e=>{
  e.preventDefault()
@@ -171,9 +172,7 @@ function directory(){
  if(!name||data.suppliers.some(v=>norm(v.name)===norm(name)))return alert('Indica un nombre único.')
  save({...data,suppliers:[...data.suppliers,{name,email:form.get('email')}]})
  }
- }
 }
-let stage=0, clientFilter='', query=''
 const formatOrder=n=>'#'+String(n).padStart(4,'0')
 function numberOrders(db){
  let last=db.lastOrder||0
@@ -185,7 +184,7 @@ function numberOrders(db){
 }
 const orderNo=i=>data.sales[i].orderNumber
 function historyPage(list){
- $('#results').innerHTML=(list.map(s=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} <button class="light" data-order="${s.orderNumber}">Pedido ${s.orderNumber}</button></div>`).join('')||'Aún no hay ventas.')
+ cardList(list,s=>`<div class="line"><div><b>${escapeText(s.customer||'Sin cliente')}</b><br>${receipt(s)}<br><small>${new Date(s.date).toLocaleDateString('es-ES')}</small></div>${money(s.price)} ${orderLink(s,'Pedido '+s.orderNumber)}</div>`)
 }
 function orderLines(db,s){
  if(s.lines)return s.lines
@@ -226,7 +225,7 @@ function afterSales(s,index){
  return '<details><summary>Devoluciones y cambios</summary>'+rows+(s.returns||[]).map(r=>'<p>'+new Date(r.date).toLocaleDateString('es-ES')+' · '+escapeText(r.from)+' → '+escapeText(r.to)+'</p>').join('')+'</details>'
 }
 function orderList(results){
- const list=results.map(s=>{
+ cardList(results,s=>{
  const i=s.i,state=statuses.includes(s.status)?s.status:'Entregado',pos=statuses.indexOf(state)
  const timeline=statuses.map((st,j)=>{
  const stamp=j===0?s.date:s.events?.[st]
@@ -237,8 +236,7 @@ function orderList(results){
  <div class="tools"><span>${receipt(s)}</span><b>${money(s.price)}</b></div>
  <div class="tools"><details><summary>Seguimiento · ${new Date(s.date).toLocaleDateString('es-ES')}</summary><ul>${timeline}</ul></details>
  ${pos<2&&s.customer?'<button data-advance="'+i+'">Marcar '+statuses[pos+1].toLowerCase()+'</button>':''}</div>${afterSales(s,i)}</section>`
- }).join('')
- $('#results').innerHTML=list||'<p>No hay pedidos con estos filtros.</p>'
+ })
 }
 function sample(second){
  return {suppliers:[],sales:[],items:[
@@ -265,7 +263,7 @@ $('#signin').onsubmit=async e=>{
  try{
  const result=await api('login',Object.fromEntries(new FormData(form)))
  form.reset();$('#auth').close()
- clearInventoryView();cloud=result;data=result.state;page=0;selected=-1;filter=stage=0;clientFilter=query=''
+ clearInventoryView();cloud=result;data=result.state;page=0
  $('#shop').hidden=true
  $('#loginBtn').textContent='Salir'
  $('#context').textContent=result.name+' · Piloto'
@@ -296,6 +294,7 @@ function load(){
  }catch{view.textContent='No se pueden leer los datos. Abre la app desde el inicio local y permite el almacenamiento.'}
 }
 function save(next){
+ if(!next)return
  if(cloud)return cloudSave(next)
  try{
  if(localStorage.getItem(key())!==raw){load();alert('Los datos han cambiado. Revisa la tienda y vuelve a intentarlo.');return}
@@ -436,14 +435,11 @@ async function shareItem(r){
  }catch(err){if(err.name!=='AbortError')prompt('Copia la ficha',text)}
 }
 const expandedGroups=new Set()
-let inventorySearch=''
-function clearInventoryView(){filters={};expandedGroups.clear();inventorySearch=''}
+function clearInventoryView(){filters={};expandedGroups.clear();selected=-1;filter=0}
 function groupInventory(items,search=''){
- const words=fold(search).split(' ').filter(Boolean)
  const products=new Map()
  items.forEach((r,i)=>{
- const text=fold([r.product,r.color,r.supplier||'',r.sku||''].join(' '))
- if(!words.every(w=>fold(r.size)===w||fold(r.sku)===w||(!/^(xxs|xs|s|m|l|xl|xxl|\d+)$/.test(w)&&text.includes(w))))return
+ if(search&&!matchesItem(r,search))return
  const p=norm(r.product),c=norm(r.color)
  if(!products.has(p))products.set(p,{name:r.product,stock:0,colors:new Map()})
  const product=products.get(p)
@@ -456,11 +452,14 @@ function groupInventory(items,search=''){
 }
 function inventoryTree(items,rows,search){
  const products=groupInventory(items)
- const start=(id,name,info,stock)=>`<details data-group="${encodeURIComponent(JSON.stringify(id))}" ${norm(search)||expandedGroups.has(encodeURIComponent(JSON.stringify(id)))?'open':''}><summary><b>${escapeText(name)}</b><span>${info}</span><strong>${stock} ud.</strong></summary>`
+ const start=(id,name,info,stock)=>{
+ const group=encodeURIComponent(JSON.stringify(id))
+ return `<details data-group="${group}" ${norm(search)||expandedGroups.has(group)?'open':''}><summary><b>${escapeText(name)}</b><span>${info}</span><strong>${stock} ud.</strong></summary>`
+ }
  const sizes=['XXS','XS','S','M','L','XL','XXL','XXXL']
  const compare=(i,j)=>{
  const a=items[i].size.toUpperCase(),b=items[j].size.toUpperCase()
- return sizes.includes(a)&&sizes.includes(b)?sizes.indexOf(a)-sizes.indexOf(b):a.localeCompare(b,'es',{numeric:true})
+ return sizes.includes(a)&&sizes.includes(b)?sizes.indexOf(a)-sizes.indexOf(b):collator.compare(a,b)
  }
  let html=''
  for(const [p,product] of products){
@@ -486,6 +485,11 @@ paths.push('M5 4h14v18H5ZM9 2h6v5H9ZM9 12h6M9 17h4')
 const icon=i=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'
 const primary=[0,1,2,7,4]
 const parentPage={3:4,5:2,6:1}
+function filteredLink(p,q,exact){
+ delete filters[p]
+ Object.assign(prefs(p),{q,exact})
+ goTo(p)
+}
 function goTo(p){
  page=p;selected=-1;render();window.scrollTo(0,0)
 }
@@ -555,14 +559,13 @@ function resetDemo(){
  if(cloud||!confirm('¿Restablecer Moda Centro? Se perderán solo los cambios y mensajes locales de esa demo.'))return
  $('#shop').selectedIndex=2
  clearInventoryView();localStorage.removeItem(key());localStorage.removeItem(chatKey())
- selected=-1;filter=stage=0;clientFilter=query='';page=0;load()
+ page=0;load()
 }
-function dashboard(items,sales,rows){
+function dashboard(items,sales){
  const now=new Date()
  const day=i=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+i)
- const points=Array.from({length:days},(_,i)=>({date:day(i-days+1),price:0,profit:0,count:0}))
- const previous=points.map((_,i)=>({date:day(i-2*days+1),price:0,profit:0,count:0,units:0}))
- points.forEach(p=>p.units=0)
+ const series=offset=>Array.from({length:days},(_,i)=>({date:day(i-offset+1),price:0,profit:0,count:0,units:0}))
+ const points=series(days),previous=series(2*days)
  const byDate=new Map([...previous,...points].map(p=>[p.date.toDateString(),p]))
  const top=new Map()
  for(const s of sales){
@@ -572,8 +575,13 @@ function dashboard(items,sales,rows){
  if(p.date<points[0].date)continue
  for(const l of s.lines||[s])if(l.quantity!==0)top.set(l.name,(top.get(l.name)||0)+(l.quantity||1))
  }
- const total=k=>points.reduce((a,p)=>a+p[k],0)
- const metrics=[['Ingresos',money(total('price'))],['Margen bruto',money(total('profit'))],['Ventas',total('count')],['Venta media',money(total('count')?Math.round(total('price')/total('count')):0)]]
+ const summary=series=>{
+ const sum=key=>series.reduce((n,p)=>n+p[key],0)
+ const count=sum('count'),price=sum('price')
+ return [price,sum('profit'),count,count?price/count:0]
+ }
+ const before=summary(previous),after=summary(points),units=points.reduce((n,p)=>n+p.units,0)
+ const metrics=['Ingresos','Margen bruto','Ventas','Venta media'].map((name,i)=>[name,i===2?after[i]:money(Math.round(after[i]))])
  const high=Math.max(1,...points.map(p=>p[mode])),low=Math.min(0,...points.map(p=>p[mode]))
  const scale=v=>100*v/(high-low)
  const short=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})
@@ -582,14 +590,10 @@ function dashboard(items,sales,rows){
  return `<button class="bar" title="${text}" aria-label="${text}" data-point="${i}"><i style="bottom:${scale(Math.min(0,v)-low)}%;height:${scale(Math.abs(v))}%;background:${v<0?'#bd5035':i===days-1?'#91c943':'#188875'}"></i></button>`
  }).join('')
  const ranked=[...top].sort((a,b)=>b[1]-a[1]).slice(0,4)
- const prior=k=>previous.reduce((a,p)=>a+p[k],0)
- const average=p=>p.count?p.price/p.count:0
- const stats=points.map(p=>[p.price,p.profit,p.count,average(p)])
- const before=[prior('price'),prior('profit'),prior('count'),average({price:prior('price'),count:prior('count')})]
- const after=[total('price'),total('profit'),total('count'),average({price:total('price'),count:total('count')})]
+ const stats=points.map(p=>[p.price,p.profit,p.count,p.count?p.price/p.count:0])
  function change(i){
  const a=after[i],b=before[i]
- if(!b||i===3&&!total('count'))return 'Sin comparativa'
+ if(!b||i===3&&!after[2])return 'Sin comparativa'
  if(a===b)return 'Sin cambios'
  return (a>b?'↑ ':'↓ ')+(100*Math.abs(a-b)/Math.abs(b)).toLocaleString('es-ES',{maximumFractionDigits:1})+' %'
  }
@@ -611,21 +615,23 @@ function dashboard(items,sales,rows){
 
  <div class="grid summary">${metrics.map(([k,v],i)=>`<article>${k}<strong>${v}</strong><span>${change(i)}</span>${spark(i)}</article>`).join('')}</div>
  <p class="comparison">Comparación con los ${days} días anteriores · ${short(previous[0].date)} – ${short(previous.at(-1).date)}</p><div class="panels charts"><section><div class="tools"><h2>Evolución diaria</h2><select id="mode" aria-label="Indicador">${select([['price','Ingresos'],['profit','Margen']],mode)}</select></div>
- <output id="detail">${total('count')?'Mejor día por ingresos: '+short(best.date)+' · '+money(best.price):'Sin ventas en este periodo.'}</output>
+ <output id="detail">${after[2]?'Mejor día por ingresos: '+short(best.date)+' · '+money(best.price):'Sin ventas en este periodo.'}</output>
  <div class="bars">${bars}</div><div class="tools"><small>${short(points[0].date)}</small><small>Hoy</small></div></section>
- <section><h2>Actividad comercial</h2><div class="legend"><b>● ${total('count')} ${total('count')===1?'venta':'ventas'}</b><b>● ${total('units')} ${total('units')===1?'unidad':'unidades'}</b></div>
+ <section><h2>Actividad comercial</h2><div class="legend"><b>● ${after[2]} ${after[2]===1?'venta':'ventas'}</b><b>● ${units} ${units===1?'unidad':'unidades'}</b></div>
  <output id="volumeDetail">Selecciona un día para ver el detalle</output>
  <div class="bars volume">${volume}</div><div class="tools"><small>${short(points[0].date)}</small><small>Hoy</small></div></section></div>
  <div class="panels lower"><section class="recent"><div class="tools"><h2>Mensajes</h2><button class="light" data-all>Ver todos →</button></div>${chatList(conversations().slice(0,3))}</section>
  <section><h2>Más vendidos</h2><small>UNIDADES POR VARIANTE</small>
  ${ranked.map(([name,n])=>`<div class="rank">${escapeText(name)} <b>${n}</b></div><div class="track"><i style="width:${100*n/ranked[0][1]}%"></i></div>`).join('')||'<p>Al registrar ventas verás aquí qué tallas y colores tienen más salida.</p>'}</section>
- </div><h2>Para reponer</h2>${rows.filter((_,i)=>items[i].stock<=2).join('')||'Todas las variantes tienen más de 2 unidades.'}`
+ </div><h2>Para reponer</h2>${items.map((r,i)=>r.stock<=2?row(r,i):"").join('')||'Todas las variantes tienen más de 2 unidades.'}`
  $('#days').onchange=e=>{days=Number(e.target.value);render()}
  $('#mode').onchange=e=>{mode=e.target.value;render()}
 
- if(window.matchMedia?.('(max-width:560px)').matches){
  for(const [chart,output] of [['.bars','#detail'],['.volume','#volumeDetail']]){
- const graph=$(chart),picker=document.createElement('select')
+ const graph=$(chart)
+ graph.onclick=e=>{const btn=e.target.closest('button');if(btn)$(output).textContent=btn.title}
+ if(!window.matchMedia?.('(max-width:560px)').matches)continue
+ const picker=document.createElement('select')
  picker.className='chartDay';picker.setAttribute('aria-label','Detalle diario')
  picker.add(new Option('Selecciona un día',''))
  for(const bar of graph.querySelectorAll('button')){
@@ -636,9 +642,6 @@ function dashboard(items,sales,rows){
  picker.onchange=()=>{if(picker.value)$(output).textContent=picker.value}
  graph.before(picker)
  }
- }
- $('.volume').onclick=e=>{const btn=e.target.closest('button');if(btn)$('#volumeDetail').textContent=btn.title}
- $('.bars').onclick=e=>{const btn=e.target.closest('button');if(btn)$('#detail').textContent=btn.title}
 }
 function render(){
  if(!data)return
@@ -650,25 +653,25 @@ function render(){
  tabs[4].innerHTML=icon(4)+'<span>Mensajes</span>'+(unread?'<b>'+unread+'</b>':'')
  if(page===4)inbox()
  const {items,sales}=data
- const rows=items.map(row)
-
- if(page===0)dashboard(items,sales,rows)
- if(configs[page])view.innerHTML=filterUI()+(page===2?'<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>':'')+'<div id="results"></div>'
+ if(page===0)dashboard(items,sales)
+ if(configs[page]){
+ const actions=page===1?'<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel():
+ page===2?'<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>':''
+ view.innerHTML=filterUI()+actions+'<div id="results"></div>'
+ }
  if(page===1){
- view.innerHTML=filterUI()+'<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel()+'<div id="results"></div>'
- const tree=$('#results')
- tree.addEventListener?.('toggle',e=>{
+ $('#results').addEventListener?.('toggle',e=>{
  const id=e.target.dataset.group
  if(!id||prefs(1).q||!e.target.isConnected)return
  if(e.target.open)expandedGroups.add(id)
  else expandedGroups.delete(id)
  },true)
- }
- if(page===1)$('#countStock').onsubmit=e=>{
+ $('#countStock').onsubmit=e=>{
  e.preventDefault()
  const f=e.target.elements,i=Number(f.variant.value),value=Number(f.counted.value)
  const next=countStock(data,i,value,f.reason.value)
  if(next&&confirm('¿Ajustar de '+data.items[i].stock+' a '+value+' unidades disponibles?'))save(next)
+ }
  }
  if(page===6)directory()
  if(configs[page])bindFilters()
@@ -722,22 +725,13 @@ view.onclick=e=>{
  if(next&&confirm(k===-1?'Registrar devolución de '+money(data.sales[i].price-next.sales[i].price)+' y reponer 1 unidad. El reembolso se hace aparte.':'¿Confirmar cambio de talla?'))save(next)
  return
  }
- if('hold' in action){
- const next=hold(data,Number(action.hold),prompt('Nombre del cliente para una unidad'))
- if(next)save(next)
+ if('hold' in action)return save(hold(data,Number(action.hold),prompt('Nombre del cliente para una unidad')))
+ if('release' in action)return save(finishHold(data,Number(action.release),'cancel'))
+ if('reserve' in action)return save(finishHold(data,Number(action.reserve),'reserve'))
+ if('collect' in action){
+ const id=Number(action.collect),r=data.items[data.holds[id].i]
+ if(confirm('¿Registrar la venta ya realizada por '+money(r.price)+'?'))save(finishHold(data,id,'sell'))
  return
- }
- for(const [key,op] of [['release','cancel'],['reserve','reserve'],['collect','sell']]){
- if(key in action){
- const id=Number(action[key])
- if(op==='sell'){
- const h=data.holds[id],r=data.items[h.i]
- if(confirm('¿Registrar la venta ya realizada por '+money(r.price)+'?'))save(finishHold(data,id,op))
- return
- }
- const next=finishHold(data,id,op)
- if(next)save(next);return
- }
  }
  if('share' in action)return shareItem(data.items[action.share])
  if('export' in action){
@@ -753,12 +747,13 @@ view.onclick=e=>{
  }
  if('refresh' in action){refreshMessages();return}
  if('human' in action){updateChat(selected,null,true);return}
- if('all' in action){filter=0;selected=-1;tabs[4].click();return}
- if('channel' in action){filter=Number(action.channel);selected=-1;render();return}
- if('back' in action){selected=-1;render();return}
+ if('all' in action||'channel' in action||'back' in action){
+ filter='all' in action?0:Number(action.channel??filter)
+ return goTo(4)
+ }
  if('chat' in action){if(page!==4)filter=0;updateChat(Number(action.chat));window.scrollTo(0,0);return}
- if('order' in action){page=7;delete filters[7];prefs(7).q=action.order;render();window.scrollTo(0,0);return}
- if('customer' in action||'clients' in action){const client=customers().find(c=>c.id===action.customer);page=5;delete filters[5];prefs(5).q=client?.name||'';prefs(5).exact=client?.id;render();window.scrollTo(0,0);return}
+ if('order' in action)return filteredLink(7,action.order)
+ if('customer' in action)return filteredLink(5,customers().find(c=>c.id===action.customer)?.name||'',action.customer)
  if('assign' in action){
  const name=prompt('Nombre del cliente')?.trim()
  if(name&&name.length<=100){const next=structuredClone(data);next.sales[action.assign].customer=name;next.sales[action.assign].customerId=crypto.randomUUID();save(next)}
@@ -772,7 +767,7 @@ view.onclick=e=>{
  if(status&&confirm('¿Marcar como '+status.toLowerCase()+'?')){order.status=status;order.events={...order.events,[status]:Date.now()};save(next)}
  return
  }
- const {edit,sell}=e.target.dataset
+ const {edit,sell}=action
  if(sell!==undefined)showCart(sell)
  if(edit!==undefined){
  editor.elements.supplier.innerHTML='<option value="">Sin asignar</option>'+data.suppliers.map(v=>'<option>'+escapeText(v.name)+'</option>').join('')
@@ -800,6 +795,6 @@ editor.onsubmit=async e=>{
  $('dialog').close();save(next)
 }
 tabs.forEach((t,i)=>t.onclick=()=>goTo(primary[i]))
-$('#shop').onchange=()=>{clearInventoryView();stage=0;query=clientFilter="";selected=-1;filter=0;load()}
+$('#shop').onchange=()=>{clearInventoryView();load()}
 load()
 if(location.protocol==='http:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>$('#status').textContent='Modo sin conexión no disponible.')

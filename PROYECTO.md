@@ -18,13 +18,13 @@ Inicio, Inventario, Registrar ventas, Pedidos y Mensajes. Abre Proveedores desde
 
 Ejecuta `node test.cjs`. En una copia de Moda Centro añade una variante con 8 unidades y edita el precio. Registra una venta con cantidad y cliente. Con dos unidades vendidas deben quedar 6 al recargar. Busca el pedido por su referencia, registra otra venta y confirma que la primera referencia permanece. El campo orderNumber conserva la numeración anterior. Comprueba las seis preguntas del asistente y restablece los datos de prueba. Verifica las tarjetas y botones a 375 px.
 
-La prueba en Chrome de escritorio verificó el registro, la recarga, la búsqueda por número, la segunda venta, las seis consultas y el reinicio. A 375 px se inspeccionó Inventario y la navegación. Queda revisar las demás vistas en móvil.
+La prueba en Chrome de escritorio verificó el registro, la recarga, la búsqueda por número, la segunda venta, las seis consultas y el reinicio. Las ocho vistas se comprobaron también a 375 px.
 
 ## Para más adelante
 
 - Validar una bandeja real de WhatsApp e Instagram con derivación humana y el uso de OpenAI con funciones limitadas a datos verificados.
 - Revisar con el dueño los prototipos previos de catálogo con fotos, reservas y espera, devoluciones y cambios, compras a proveedores y recuentos. No se ampliaron en esta sesión.
-- Antes de conectar Supabase, validar proveedores, clientes, fechas de estado y aislamiento entre tiendas. El SQL está sin desplegar. Las vistas actuales usan datos JSON y agrupan clientes por nombre. Los clientes de ejemplo tienen ID fijo. Nuevo cliente genera un UUID y el selector permite reutilizarlo. Solo en la migración local, los nombres antiguos iguales comparten ID porque no había información para distinguirlos. No se puede reconstruir automáticamente la separación de esos historiales.
+- Antes de conectar Supabase, validar proveedores, clientes, fechas de estado y aislamiento entre tiendas. El SQL está sin desplegar. Las vistas actuales usan datos JSON y agrupan clientes por ID. Los clientes de ejemplo tienen ID fijo. Nuevo cliente genera un UUID y el selector permite reutilizarlo. Solo en la migración local, los nombres antiguos iguales comparten ID porque no había información para distinguirlos. No se puede reconstruir automáticamente la separación de esos historiales.
 - No usar datos de clientes reales ni guardar secretos en GitHub.
 ## Comprobación en Chrome a 375 px
 
@@ -48,3 +48,9 @@ Las acciones principales se ajustaron a 48 px y los gráficos ofrecen selección
 En la demo, cada variante guarda una imagen JPEG en base64 dentro de localStorage. Se admiten JPEG, PNG y WebP de hasta 5 MB de entrada. La aplicación reduce el lado largo a 420 px como máximo y vuelve a reducirlo hasta que la URL de datos ocupa como máximo 49 152 caracteres ASCII. Esto limita cada imagen, pero el navegador conserva una cuota total. Se probó en Chrome con el PNG de 512 px del proyecto. Tras recargar, la foto seguía en la variante y ocupaba 4 723 caracteres. En Supabase se usará Storage y la base de datos solo guardará la referencia. Storage no está implementado.
 
 El origen autorizado por defecto es http://127.0.0.1:4173. APP_ORIGIN permite otro origen exacto sin barra final. APP_HOST permite indicar el host recibido, con puerto si corresponde. Por defecto se deduce del origen. PORT ajusta el puerto interno. El servidor sigue escuchando en loopback y requiere un proxy para acceso externo.
+ 
+## Optimización y prueba final
+
+main.js empezó con 759 líneas. Tras las cinco primeras tareas tenía 805 y quedó en 800 al unificar búsqueda, ordenación, listas de tarjetas y enlaces a pedidos. Se eliminó estado sin uso y se evitó generar contenido de otras vistas.
+
+Pasaron node test.cjs y node backend.test.cjs. En Chrome, la camiseta negra M pasó de 26 a 24 unidades tras recargar. El pedido #0241 siguió localizable por número tras la segunda venta. Dos clientes homónimos conservaron importes separados de 50 € y 25 €. Las seis consultas del asistente reflejaron el inventario o rechazaron datos desconocidos. El reinicio recuperó las 26 unidades. Se repitieron las ocho mediciones móviles sin desbordamientos.
