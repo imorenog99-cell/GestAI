@@ -101,3 +101,7 @@ La cabecera, el título y el manifiesto muestran Datika. El menú lateral muestr
 - Contraste calculado de blanco sobre cabecera 14,63:1, blanco sobre botón azul 5,17:1 y secundario sobre fondo de página 5,90:1.
 
 En Chrome se revisaron Inicio, Inventario, Registrar ventas, Pedidos, Mensajes, Clientes, Proveedores, Asistente e Informe en marcos de 1366 y 375 px. No se detectó desbordamiento horizontal de página ni recortes en los controles medidos. A 375 px la marca y el selector quedan en una fila con al menos 17 px entre ellos. Pasaron node test.cjs y node backend.test.cjs.
+
+## Colores de Mensajes
+
+Solo en la bandeja y el chat, WhatsApp usa #25D366 y respuestas propias #E7F8EE. Instagram usa el degradado #FEDA75, #D62976 y #962FBF con mensajes #FDF2F8. Las etiquetas, indicadores y bordes interiores identifican el canal. El texto de los mensajes es negro.
