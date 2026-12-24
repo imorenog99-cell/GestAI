@@ -54,3 +54,7 @@ El origen autorizado por defecto es http://127.0.0.1:4173. APP_ORIGIN permite ot
 main.js empezó con 759 líneas. Tras las cinco primeras tareas tenía 805 y quedó en 800 al unificar búsqueda, ordenación, listas de tarjetas y enlaces a pedidos. Se eliminó estado sin uso y se evitó generar contenido de otras vistas.
 
 Pasaron node test.cjs y node backend.test.cjs. En Chrome, la camiseta negra M pasó de 26 a 24 unidades tras recargar. El pedido #0241 siguió localizable por número tras la segunda venta. Dos clientes homónimos conservaron importes separados de 50 € y 25 €. Las seis consultas del asistente reflejaron el inventario o rechazaron datos desconocidos. El reinicio recuperó las 26 unidades. Se repitieron las ocho mediciones móviles sin desbordamientos.
+
+## Asistente
+
+Mensajes → Asistente ejecuta answer en el navegador sobre datos locales. No llama a OpenAI. Solo una petición explícita al backend autenticado /api/ask invoca assistant.cjs con los datos de la tienda. Requiere una clave de OpenAI en el servidor para consultar el modelo. Sin ella devuelve una derivación.

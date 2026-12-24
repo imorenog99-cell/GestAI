@@ -787,7 +787,7 @@ function render(){
  if(page===6)directory()
  if(configs[page])bindFilters()
  if(page===3){
- view.innerHTML='<form id="query"><label>Pregunta por productos o pedidos<input required value="¿Queda camiseta negra en talla M?"></label><button>Consultar</button></form><p class="line" id="reply" role="status"></p><p>Simulación local · Sin IA ni envío de mensajes.</p>'
+ view.innerHTML='<form id="query"><label>Pregunta por productos o pedidos<input required value="¿Queda camiseta negra en talla M?"></label><button>Consultar</button></form><p class="line" id="reply" role="status"></p><small>Demo local: responde solo con los datos de la demo. Sin IA ni envío de mensajes.</small>'
  const reply=()=>$('#reply').textContent=answer(items,$('#query input').value)
  $('#query').onsubmit=e=>{e.preventDefault();reply()}
  reply()
