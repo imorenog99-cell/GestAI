@@ -32,12 +32,19 @@ function resolveCall(state,name,args,question){
  }
  return {text:matches.slice(0,5).map(format).join('\n')}
 }
+function availability(){
+ return process.env.OPENAI_API_KEY?.trim()?{available:true}:{
+  available:false,text:'Asistente con IA no disponible: falta la clave de OpenAI en el servidor'
+ }
+}
 async function ask(state,question){
- if(!process.env.OPENAI_API_KEY||typeof question!=='string'||!question.trim()||question.length>600)return handoff
+ const status=availability()
+ if(!status.available)return status
+ if(typeof question!=='string'||!question.trim()||question.length>600)return handoff
  try{
  const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4.1-mini',store:false,input:question,instructions:'Clasifica la consulta del empleado. Usa una herramienta. Si solicita una persona, hay ambigüedad o faltan datos, deriva. No inventes datos.',tools,tool_choice:'required',parallel_tool_calls:false}),signal:AbortSignal.timeout(20000)})
  const call=(await response.json()).output?.find(x=>x.type==='function_call')
  return resolveCall(state,call.name,JSON.parse(call.arguments),question)
  }catch{return handoff}
 }
-module.exports={ask,resolveCall}
+module.exports={ask,resolveCall,availability}

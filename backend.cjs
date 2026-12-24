@@ -1,4 +1,24 @@
 const env=process.env
+const assistant=require('./assistant.cjs')
+let demoCalls=[]
+function localAssistant(req){
+ return req.socket?.remoteAddress==='127.0.0.1' &&
+  /^127\.0\.0\.1:\d+$/.test(req.headers.host) &&
+  req.headers.origin==='http://'+req.headers.host &&
+  !Object.keys(req.headers).some(k=>k==='forwarded'||k.startsWith('x-forwarded-'))
+}
+function demoAsk(body){
+ if(body.check)return assistant.availability()
+ const {question,items,sales,policies}=body
+ if(typeof question!=='string'||!question.trim()||question.length>600||
+    !Array.isArray(items)||!Array.isArray(sales))throw Error('consulta')
+ if(!assistant.availability().available)return assistant.availability()
+ const now=Date.now()
+ demoCalls=demoCalls.filter(t=>now-t<60000)
+ if(demoCalls.length>=12)throw Error('límite')
+ demoCalls.push(now)
+ return assistant.ask({items,sales,policies},question)
+}
 async function sb(path,token,body){
  const key=env.SUPABASE_PUBLISHABLE_KEY
  if(!key||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SUPABASE_URL))throw Error('config')
@@ -22,7 +42,8 @@ async function insert(message){
 async function chats(token){
  return meta.group(await sb('/rest/v1/g_messages?select=*&order=ts.desc&limit=500',token))
 }
-async function route(path,body,token){
+async function route(path,body,token,local=false){
+ if(path==='ask'&&!token&&local&&body.demo===true)return demoAsk(body)
  if(path==='login'){
  const {access_token}=await sb('/auth/v1/token?grant_type=password',null,{email:body.email,password:body.password})
  return {...await workspace(access_token),token:access_token}
@@ -37,7 +58,10 @@ async function route(path,body,token){
  await insert(await meta.send(chat,body.text))
  return chats(token)
  }
- if(path==='ask')return require('./assistant.cjs').ask((await workspace(token)).state,body.question)
+ if(path==='ask'){
+  const {state}=await workspace(token)
+  return body.check?assistant.availability():assistant.ask(state,body.question)
+ }
  if(path==='save')return {revision:await sb('/rest/v1/rpc/g_save',token,body)}
  throw Error('route')
 }
@@ -57,7 +81,7 @@ module.exports=async function handle(req,res){
  for await(const chunk of req){size+=chunk.length;if(size>6000000)throw Error('size');chunks.push(chunk)}
  const body=JSON.parse(Buffer.concat(chunks).toString())
  const token=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
- res.end(JSON.stringify(await route(req.url.slice(5),body,token)))
+ res.end(JSON.stringify(await route(req.url.slice(5),body,token,localAssistant(req))))
  }catch{res.writeHead(400);res.end('{"error":"Operación no disponible"}')}
 }
 module.exports.route=route

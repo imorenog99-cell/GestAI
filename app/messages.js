@@ -89,9 +89,62 @@ function answer(items,q){
  return intro+label(r)+' · '+(r.stock?r.stock+' ud.':'agotado')+' · '+money(r.price)
 }
 
-function assistantView(items){
- view.innerHTML='<form id="query"><label>Pregunta por productos o pedidos<input required value="¿Queda camiseta negra en talla M?"></label><button>Consultar</button></form><p class="line" id="reply" role="status"></p><small>Demo local: responde solo con los datos de la demo. Sin IA ni envío de mensajes.</small>'
- const reply=()=>$('#reply').textContent=answer(items,$('#query input').value)
- $('#query').onsubmit=e=>{e.preventDefault();reply()}
- reply()
+function assistantSnapshot(db){
+ return {
+  demo:true,
+  items:db.items.map(({product,color,size,stock,price})=>({product,color,size,stock,price})),
+  sales:db.sales.map(({orderNumber,number,status})=>({orderNumber,number,status})),
+  policies:db.policies
  }
+}
+
+function assistantView(items){
+ view.innerHTML=`<form id="query"><label>Pregunta por productos o pedidos<input required maxlength="600" value="¿Queda camiseta negra en talla M?"></label>
+ <button>Consultar</button></form><p id="aiStatus" role="status"></p>
+ <p class="line" id="reply" role="status" hidden></p><small id="assistantMode"></small>`
+ const form=$('#query'),input=$('#query input'),button=$('#query button')
+ const mode=$('#assistantMode'),status=$('#aiStatus'),reply=$('#reply')
+ const demo=!cloud
+ const fallback='Demo local: responde solo con los datos de la demo. Sin IA ni envío de mensajes.'
+ const offline='Asistente con IA no disponible: no se pudo contactar con el servidor.'
+ function unavailable(message){
+  status.textContent=message
+  mode.textContent=demo?fallback:''
+ }
+ async function query(check){
+  const question=input.value.trim()
+  if(!check&&(!question||input.value.length>600))return
+  reply.hidden=true
+  button.disabled=true
+  try{
+   if(location.protocol==='file:'){
+    unavailable('Abre Datika con Iniciar.cmd para conectar con el servidor de IA.')
+   }else{
+    status.textContent=check?'Comprobando disponibilidad…':'Consultando…'
+    const body=check?{demo,check:true}:{question,...(demo?assistantSnapshot(data):{})}
+    const result=await api('ask',body)
+    if(!form.isConnected)return
+    if(result.available!==false){
+     status.textContent=''
+     mode.textContent='Asistente automatizado · OpenAI interpreta la consulta. Los datos se comprueban en la tienda.'
+     if(!check){
+      reply.textContent=result.text
+      reply.hidden=false
+     }
+     return
+    }
+    unavailable(result.text)
+   }
+  }catch{
+   unavailable(offline)
+  }finally{
+   button.disabled=false
+  }
+  if(demo&&!check&&form.isConnected){
+   reply.textContent=answer(items,question)
+   reply.hidden=false
+  }
+ }
+ form.onsubmit=e=>{e.preventDefault();if(!button.disabled)query(false)}
+ query(true)
+}
