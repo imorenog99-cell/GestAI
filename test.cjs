@@ -203,3 +203,12 @@ assert.equal(run('reportRows(receive(purchase(reportDemo,0,2),0),1)[3][1]'),22)
 
 assert.equal(run('detailSales(reportDemo.sales,new Set([new Date().toDateString()])).length'),8)
 assert.equal(run('detailSales([],new Set([new Date().toDateString()])).length'),0)
+
+run("var soldDemo=sale(sample(true),1,2,'Eva'),cancelled=cancelOrder(soldDemo,0)")
+assert.equal(run('cancelled.items[1].stock'),4)
+assert.equal(run('cancelOrder(cancelled,0)'),null)
+assert.equal(run('cancelOrder(reportDemo,8)'),null)
+assert.equal(run('cancelOrder(reportDemo,30)'),null)
+assert.equal(run('removeVariant(soldDemo,1)'),null)
+assert.equal(run('cancelOrder(removeVariant(soldDemo,0),0).items[0].stock'),4)
+assert.equal(run('reportRows(cancelled,1)[2][1]'),0)

@@ -6,7 +6,7 @@ const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').rep
 const label=r=>[r.product,r.color,r.size].join(' · ')
 const norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ')
 const key=()=> 'gestion.demo.v1.'+$('#shop').selectedIndex
-const statuses=['Pendiente','Enviado','Entregado']
+const statuses=['Pendiente','Enviado','Entregado','Anulado']
 const clients=['Lucía','Marcos','Ana','Sergio','Nerea','Iván','Rocío','Elena','Julia','Luis','Bruno','Celia','Raúl','Lola','Mario','Inés','Alba','Hugo','Carla','Leo','Eva','Clara','Mateo','Irene'].map((n,i)=>n+' '+['Pérez','Romero','Fuentes','Mora','Ríos','Soto','Rey'][i%7])
 function seed(){
  const suppliers=['Trama Norte','Calzado Alba','Denim Sur','Lino Mar','Punto Verde','Senda Urbana'].map((name,i)=>({name,email:'pedidos'+(i+1)+'@example.com'}))
@@ -77,6 +77,7 @@ function matches(value,q,variant){
  })
 }
 const matchesItem=(r,q)=>matches([r.product,r.color,r.size,r.supplier,r.sku].join(' '),q,r)
+const activeSales=db=>db.sales.filter(s=>s.status!=='Anulado')
 function filtered(p,db=data,f=prefs(p)){
  let rows
  if(p===1)rows=db.items.map((r,i)=>({...r,i,name:label(r)})).filter(r=>
@@ -84,7 +85,7 @@ function filtered(p,db=data,f=prefs(p)){
  (!f.supplier||r.supplier===f.supplier)&&[true,r.stock>0,r.stock>0&&r.stock<=2,r.stock===0][f.pick])
  if(p===5){
  const clients=new Map()
- for(const s of db.sales)if(s.customer&&matches(s.customer+" "+s.customerId,f.q)&&(!f.exact||s.customerId===f.exact)){
+ for(const s of activeSales(db))if(s.customer&&matches(s.customer+" "+s.customerId,f.q)&&(!f.exact||s.customerId===f.exact)){
  if(!clients.has(s.customerId))clients.set(s.customerId,{id:s.customerId,name:s.customer,price:0,orders:[]})
  const c=clients.get(s.customerId);c.price+=s.price;c.orders.push(s)
  }
@@ -100,6 +101,7 @@ function filtered(p,db=data,f=prefs(p)){
  if(until)until.setDate(until.getDate()+1)
  rows=db.sales.map((r,i)=>({...r,i})).filter(s=>{
  if(!matches([s.orderNumber,s.customer,s.customerId,s.name].join(' '),f.q))return false
+ if(p===2&&s.status==='Anulado')return false
  if(p===7)return !f.pick||(s.status||'Entregado')===statuses[f.pick-1]
  return (!f.pick||s.date>=+start&&s.date<=Date.now())&&(!f.from||s.date>=+new Date(f.from+'T00:00:00'))&&(!until||s.date<+until)
  })
@@ -224,10 +226,37 @@ function afterSales(s,index){
  }).join('')
  return '<details><summary>Devoluciones y cambios</summary>'+rows+(s.returns||[]).map(r=>'<p>'+new Date(r.date).toLocaleDateString('es-ES')+' · '+escapeText(r.from)+' → '+escapeText(r.to)+'</p>').join('')+'</details>'
 }
+function cancelOrder(db,index){
+ const next=structuredClone(db),sale=next.sales[index]
+ if(sale?.status!=='Pendiente')return null
+ for(const {i,quantity} of orderLines(next,sale)){
+  const item=next.items[i]
+  if(!item||!Number.isInteger(quantity)||quantity<1||item.stock+quantity>999999)return null
+  item.stock+=quantity
+ }
+ sale.status='Anulado'
+ sale.events={...sale.events,Anulado:Date.now()}
+ return next
+}
+function deletionBlock(db,i){
+ if(!db.items[i])return 'No se encontró la variante.'
+ if(db.sales.some(s=>orderLines(db,s).some(line=>line.i===i)))return 'Esta variante tiene ventas registradas y no se puede borrar.'
+ if(db.holds?.some(h=>h.i===i)||db.purchases?.some(p=>p.i===i&&!p.received))return 'Resuelve primero las reservas o compras pendientes.'
+}
+function removeVariant(db,i){
+ if(deletionBlock(db,i))return null
+ const next=structuredClone(db)
+ next.items.splice(i,1)
+ for(const ref of [...next.holds||[],...next.purchases||[],...next.sales.flatMap(s=>s.lines||[])]){
+  if(ref.i===i)ref.i=-1
+  else if(ref.i>i)ref.i--
+ }
+ return next
+}
 function orderList(results){
  cardList(results,s=>{
  const i=s.i,state=statuses.includes(s.status)?s.status:'Entregado',pos=statuses.indexOf(state)
- const timeline=statuses.map((st,j)=>{
+ const timeline=(pos===3?[statuses[0],state]:statuses.slice(0,3)).map((st,j)=>{
  const stamp=j===0?s.date:s.events?.[st]
  return `<li class="${j<=pos?'done':''}">${j<=pos?'✓ ':''}${st} <small>${stamp?new Date(stamp).toLocaleString('es-ES'):j<=pos?'Fecha sin registrar':''}</small></li>`
  }).join('')
@@ -235,6 +264,7 @@ function orderList(results){
  ${s.customer?'<button class="buyer" data-customer="'+escapeText(s.customerId)+'">'+escapeText(s.customer)+' →</button>':'<button class="light" data-assign="'+i+'">Asignar cliente</button>'}
  <div class="tools"><span>${receipt(s)}</span><b>${money(s.price)}</b></div>
  <div class="tools"><details><summary>Seguimiento · ${new Date(s.date).toLocaleDateString('es-ES')}</summary><ul>${timeline}</ul></details>
+ ${!cloud&&pos===0?'<button class="light" data-cancel="'+i+'">Anular pedido</button>':''}
  ${pos<2&&s.customer?'<button data-advance="'+i+'">Marcar '+statuses[pos+1].toLowerCase()+'</button>':''}</div>${afterSales(s,i)}</section>`
  })
 }
@@ -362,7 +392,7 @@ function showCart(first){
  paint();$('#order').showModal()
 }
 function countStock(db,i,value,reason){
- if(!db.items[i]||!Number.isInteger(value)||value<0||value>999999||!reason?.trim())return null
+ if(!db.items[i]||!Number.isInteger(value)||value<0||value>999999||!reason?.trim()||reason.trim().length>140)return null
  const next=structuredClone(db),item=next.items[i]
  ;(next.adjustments??=[]).unshift({date:Date.now(),name:label(item),before:item.stock,value,reason:reason.trim()})
  item.stock=value
@@ -476,6 +506,7 @@ function inventoryTree(items,rows,search){
 }
 function row(r,i){
  return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(page===1?'Talla '+r.size:label(r))+'</b><br>'+money(r.price)+' · <span class="'+(!r.stock?'out':r.stock<=2?'low':'available')+'">'+r.stock+' ud.</span></div>'+
+ (page===1&&!cloud?'<button class="light" data-delete="'+i+'">Borrar variante</button>':'')+
  (page===1?'<button class="light" data-hold="'+i+'">'+(r.stock?'Reservar':'Lista de espera')+'</button><button class="light" data-share="'+i+'">Compartir</button><button class="light" data-edit="'+i+'">Editar</button>':'')+
  '<button data-sell="'+i+'" '+(r.stock?'':'disabled')+'>'+(r.stock?'Registrar venta':'Agotado')+'</button></div>'
 }
@@ -721,7 +752,7 @@ function render(){
  if(page===4)inbox()
  const {items,sales}=data
  if(page===8)reportView()
- if(page===0)dashboard(items,sales)
+ if(page===0)dashboard(items,activeSales(data))
  if(configs[page]){
  const actions=page===1?'<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel():
  page===2?'<button onclick="tabs[1].click()">Registrar venta</button><h2>Historial de ventas</h2>':''
@@ -738,6 +769,7 @@ function render(){
  e.preventDefault()
  const f=e.target.elements,i=Number(f.variant.value),value=Number(f.counted.value)
  const next=countStock(data,i,value,f.reason.value)
+ if(!next)return alert('Indica un motivo y una cantidad válida.')
  if(next&&confirm('¿Ajustar de '+data.items[i].stock+' a '+value+' unidades disponibles?'))save(next)
  }
  }
@@ -780,6 +812,20 @@ function answer(items,q){
 }
 view.onclick=e=>{
  const action=e.target.closest?.('button')?.dataset||{}
+ if(!cloud&&'delete' in action){
+  const i=Number(action.delete),reason=deletionBlock(data,i)
+  if(reason)return alert(reason)
+  if(confirm('¿Borrar '+label(data.items[i])+'?'))save(removeVariant(data,i))
+  return
+ }
+ if(!cloud&&'cancel' in action){
+  const i=Number(action.cancel)
+  if(!confirm('¿Anular '+data.sales[i].orderNumber+' y devolver sus unidades al stock?'))return
+  const next=cancelOrder(data,i)
+  if(next)save(next)
+  else alert('No se puede anular. Revisa el estado, las variantes y el límite de stock.')
+  return
+ }
  if('reset' in action)return resetDemo()
  if('receive' in action){
  const next=receive(data,Number(action.receive))
@@ -826,6 +872,7 @@ view.onclick=e=>{
  if('clear' in action){delete filters[page];render();return}
  if('advance' in action){
  const next=structuredClone(data),order=next.sales[action.advance]
+ if(!['Pendiente','Enviado'].includes(order.status))return
  const status=statuses[statuses.indexOf(order.status)+1]
  if(status&&confirm('¿Marcar como '+status.toLowerCase()+'?')){order.status=status;order.events={...order.events,[status]:Date.now()};save(next)}
  return
@@ -853,7 +900,14 @@ editor.onsubmit=async e=>{
  try{r.photo=await resizePhoto(photo)}catch{return $('#error').textContent='Usa una foto JPEG, PNG o WebP de hasta 5 MB.'}
  }
  if(!$('#editor').closest('dialog').open)return
- const next=index>=0&&r.stock!==data.items[index].stock?countStock(data,index,r.stock,'Edición de variante'):structuredClone(data)
+ let next=structuredClone(data)
+ if(index>=0&&r.stock!==data.items[index].stock){
+  const reason=prompt('Motivo del ajuste de stock (máximo 140 caracteres)')
+  next=countStock(data,index,r.stock,reason)
+  if(!next)return $('#error').textContent='Indica un motivo de 1 a 140 caracteres.'
+  if(!confirm('¿Ajustar el stock a '+r.stock+' unidades?'))return
+ }
+ for(const s of next.sales)if(!s.lines&&s.name===label(next.items[index]||r)&&index>=0)s.lines=orderLines(next,s)
  next.items[index<0?next.items.length:index]=r
  $('dialog').close();save(next)
 }
