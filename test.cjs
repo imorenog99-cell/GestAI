@@ -235,3 +235,10 @@ async function verifyReport(){
  console.log('OK: una hoja con importes y unidades de los tres periodos')
 }
 verifyReport().catch(error=>{console.error(error);process.exitCode=1})
+
+assert.equal(run("chartAxis([-1200,2400],true).low"),-2000)
+assert.equal(run("chartAxis([0]).interval"),25)
+assert.equal(run("chartMoney(12550)"),'125,50 €')
+run("days=7;dashboard(reportDemo.items,reportDemo.sales)")
+assert.equal(run("view.innerHTML.split('class=\"barDate\"').length-1"),14)
+assert.equal(run("view.innerHTML.split('class=\"axisY\"').length-1"),2)

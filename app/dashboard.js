@@ -12,6 +12,29 @@ function detailSales(sales,dates,name){
  return sales.filter(s=>s.quantity!==0&&dates.has(new Date(s.date).toDateString())&&
   (!name||(s.lines||[s]).some(line=>line.quantity!==0&&line.name===name)))
 }
+function chartAxis(values,euros=false){
+ const min=Math.min(0,...values),max=Math.max(0,...values)
+ const target=Math.max(1,(max-min)/4)
+ const base=10**Math.floor(Math.log10(target))
+ const step=base*[1,2,2.5,5,10].find(n=>n*base>=target&&Number.isInteger(n*base))
+ const low=Math.floor(min/step)*step
+ const high=Math.ceil(max/step)*step||(!low?4*step:0)
+ const scale=value=>100*value/(high-low)
+ const ticks=[]
+ for(let v=low;v<=high;v+=step){
+  const label=euros?chartMoney(v):v.toLocaleString('es-ES')
+  ticks.push(`<span style="bottom:${scale(v-low)}%">${label}</span>`)
+ }
+ return {low,scale,labels:'<div class="axisY" aria-hidden="true">'+ticks.join('')+'</div>',interval:scale(step)}
+}
+const chartMoney=cents=>(cents/100).toLocaleString('es-ES',{minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2})+' €'
+function plotted(axis,bars,kind=''){
+ return `<div class="plot">${axis.labels}<div class="bars ${kind}" style="--step:${axis.interval}%">${bars}</div></div>`
+}
+function barLabels(date,value,position){
+ const day=date.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})
+ return `<span class="barValue" style="bottom:${position}%">${value}</span><span class="barDate">${day}</span>`
+}
 function dashboard(items,sales){
  const now=new Date()
  const day=i=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+i)
@@ -33,12 +56,12 @@ function dashboard(items,sales){
  }
  const before=summary(previous),after=summary(points),units=points.reduce((n,p)=>n+p.units,0)
  const metrics=['Ingresos','Margen bruto','Ventas','Venta media'].map((name,i)=>[name,i===2?after[i]:money(Math.round(after[i]))])
- const high=Math.max(1,...points.map(p=>p[mode])),low=Math.min(0,...points.map(p=>p[mode]))
- const scale=v=>100*v/(high-low)
+ const amountAxis=chartAxis(points.map(p=>p[mode]),true)
+ const {scale,low}=amountAxis
  const short=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})
  const bars=points.map((p,i)=>{
  const v=p[mode],text=short(p.date)+' · '+money(v)
- return `<button class="bar" title="${text}" aria-label="${text}" data-point="${i}"><i style="bottom:${scale(Math.min(0,v)-low)}%;height:${scale(Math.abs(v))}%;background:${v<0?'#bd5035':i===days-1?'#91c943':'#188875'}"></i></button>`
+ return `<button class="bar" title="${text}" aria-label="${text}" data-point="${i}">${barLabels(p.date,chartMoney(v),scale(Math.max(0,v)-low))}<i style="bottom:${scale(Math.min(0,v)-low)}%;height:${scale(Math.abs(v))}%;background:${v<0?'#bd5035':i===days-1?'#91c943':'#188875'}"></i></button>`
  }).join('')
  const ranked=[...top].sort((a,b)=>b[1]-a[1]).slice(0,4)
  const stats=points.map(p=>[p.price,p.profit,p.count,p.count?p.price/p.count:0])
@@ -53,10 +76,10 @@ function dashboard(items,sales){
  const coords=values.map((v,j)=>[j*200/(days-1),32-28*(v-min)/span].join(',')).join(' ')
  return `<svg class="spark" aria-hidden="true" viewBox="0 0 200 36" preserveAspectRatio="none"><polygon points="0,36 ${coords} 200,36" fill="currentColor" opacity=".13"/><polyline points="${coords}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`
  }
- const peak=Math.max(1,...points.map(p=>p.units))
+ const activity=chartAxis(points.flatMap(p=>[p.units,p.count]))
  const volume=points.map((p,i)=>{
  const text=short(p.date)+' · '+p.count+(p.count===1?' venta · ':' ventas · ')+p.units+(p.units===1?' unidad':' unidades')
- return `<button class="bar" data-day="${i}" title="${text}" aria-label="${text}"><i style="height:${100*p.units/peak}%;bottom:0;background:#c5bafa"></i><i style="height:${100*p.count/peak}%;bottom:0;background:#6451c8"></i></button>`
+ return `<button class="bar" data-day="${i}" title="${text}" aria-label="${text}">${barLabels(p.date,p.count+' / '+p.units,activity.scale(Math.max(p.units,p.count)))}<i style="height:${activity.scale(p.units)}%;bottom:0;background:#c5bafa"></i><i style="height:${activity.scale(p.count)}%;bottom:0;background:#6451c8"></i></button>`
  }).join('')
  const best=points.reduce((best,p)=>p.price>best.price?p:best)
  view.innerHTML=`
@@ -66,10 +89,10 @@ function dashboard(items,sales){
  <div class="grid summary">${metrics.map(([k,v],i)=>`<article>${k}<strong>${v}</strong><span>${change(i)}</span>${spark(i)}</article>`).join('')}</div>
  <p class="comparison">Comparación con los ${days} días anteriores · ${short(previous[0].date)} – ${short(previous.at(-1).date)}</p><div class="panels charts"><section><div class="tools"><h2>Evolución diaria</h2><select id="mode" aria-label="Indicador">${options([['price','Ingresos'],['profit','Margen']],mode)}</select></div>
  <output id="detail">${after[2]?'Mejor día por ingresos: '+short(best.date)+' · '+money(best.price):'Sin ventas en este periodo.'}</output>
- <div class="bars">${bars}</div><div class="tools"><small>${short(points[0].date)}</small><small>Hoy</small></div></section>
+ ${plotted(amountAxis,bars)}</section>
  <section><h2>Actividad comercial</h2><div class="legend"><b>● ${after[2]} ${after[2]===1?'venta':'ventas'}</b><b>● ${units} ${units===1?'unidad':'unidades'}</b></div>
- <output id="volumeDetail">Selecciona un día para ver el detalle</output>
- <div class="bars volume">${volume}</div><div class="tools"><small>${short(points[0].date)}</small><small>Hoy</small></div></section></div>
+ <output id="volumeDetail">Ventas / unidades por día</output>
+ ${plotted(activity,volume,'volume')}</section></div>
  <section hidden id="breakdown"></section><div class="panels lower"><section class="recent"><div class="tools"><h2>Mensajes</h2><button class="light" data-all>Ver todos →</button></div>${chatList(conversations().slice(0,3))}</section>
  <section><h2>Más vendidos</h2><small>UNIDADES POR VARIANTE</small>
  ${ranked.map(([name,n])=>`<button class="light productRank" data-rank="${escapeText(name)}"><span class="rank">${escapeText(name)} <b>${n}</b></span><span class="track"><i style="width:${100*n/ranked[0][1]}%"></i></span></button>`).join('')||'<p>Al registrar ventas verás aquí qué tallas y colores tienen más salida.</p>'}</section>
@@ -101,6 +124,7 @@ function dashboard(items,sales){
  view.querySelectorAll?.('[data-rank]').forEach(b=>b.onclick=()=>showDetail(null,b.dataset.rank))
  for(const [chart,output] of [['.bars','#detail'],['.volume','#volumeDetail']]){
  const graph=$(chart)
+ graph.scrollLeft=graph.scrollWidth
  graph.onclick=e=>{const btn=e.target.closest('button');if(btn){$(output).textContent=btn.title;showDetail(Number(btn.dataset.point??btn.dataset.day))}}
  if(!window.matchMedia?.('(max-width:560px)').matches)continue
  const picker=document.createElement('select')
@@ -110,6 +134,6 @@ function dashboard(items,sales){
  picker.add(new Option(bar.title,bar.title))
  }
  picker.onchange=()=>{if(picker.value)showDetail(picker.selectedIndex-1)}
- graph.before(picker)
+ graph.closest('.plot').before(picker)
  }
 }

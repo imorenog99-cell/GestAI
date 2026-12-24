@@ -18,10 +18,15 @@ dialog{width:min(94%,440px)}dialog::backdrop{background:#11252588}#error,#status
 .tools .light{background:#d6efb6}.notice{background:#fff1cf;padding:12px;border-radius:12px}
 .panels{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px}
 section{min-width:0;background:white;border-radius:20px;padding:18px;margin:12px 0 0}
-.bars{height:158px;display:flex;gap:clamp(2px,.55vw,8px);margin:15px 0 6px;border-bottom:1px solid #dfe7df;background:repeating-linear-gradient(to top,#edf1ed 0 1px,transparent 1px 25%)}
-.bars .bar{flex:1;position:relative;min-width:0;height:100%;padding:0;background:transparent;border-radius:5px}
+.plot{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#44615e}
+.axisY{display:flex;flex-direction:column;justify-content:flex-end;height:160px;position:relative;margin-top:26px;text-align:right}
+.axisY span{display:block;position:relative;height:0;line-height:0}
+.bars{display:flex;overflow-x:auto;scrollbar-width:thin;padding:26px 0 32px;min-width:0}
+.bars .bar{display:flex;align-items:flex-end;justify-content:center;position:relative;flex:1 0 auto;min-width:54px;height:160px;padding:0 4px;color:#183d39;font-size:11px;background:linear-gradient(to top,#dfe9e6 1px,transparent 1px) left bottom/100% var(--step) repeat-y;border-radius:0}
+.barValue{display:block;position:relative;top:auto;transform:translateY(-3px);font-weight:700}
+.barDate{position:absolute;top:calc(100% + 6px);left:0;right:0;color:#44615e}
 .bars .bar:hover,.bars .bar:focus{background:#eff6e7}
-.bar i{position:absolute;left:4%;width:92%;border-radius:5px 5px 0 0}
+.bar i{position:absolute;left:17%;width:66%;border-radius:5px 5px 0 0}
 output{color:#42645b;font-size:14px}.rank{font-size:14px;margin-top:12px;overflow-wrap:anywhere}
 .track,.track i{height:7px;background:#edf1eb;border-radius:8px}.track i{display:block;background:#188875}
 .stock{justify-content:space-around;gap:16px}.ring,.ring b{display:grid;place-items:center;border-radius:50%;width:118px;height:118px}
@@ -150,9 +155,6 @@ button[data-sell],#checkout button:not(.light),#editor button:not(.light){min-he
 .productRank{display:block;width:100%;text-align:left;margin-top:8px}
 .productRank .track{display:block}
 #breakdown{scroll-margin-top:12px}
-@media(max-width:560px){
- .bars{overflow-x:auto}
- .bars .bar{min-width:44px}
-}
+
 #period,#detailProduct{display:block;max-width:100%;margin:5px 0}
 #detailProduct{width:100%}
