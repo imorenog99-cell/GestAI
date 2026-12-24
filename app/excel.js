@@ -26,9 +26,6 @@ function workbookZip(files){
  return new Blob([...parts,...directory,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
 }
 function inventoryBook(items,shop,date){
- const ns='http://schemas.openxmlformats.org/',sheet=ns+'spreadsheetml/2006/main',rel=ns+'officeDocument/2006/relationships'
- const links=entries=>'<Relationships xmlns="'+ns+'package/2006/relationships">'+entries.map(([kind,path],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/'+kind+'" Target="'+path+'"/>').join('')+'</Relationships>'
- const xml=s=>s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const rows=[['Inventario · '+shop+' · '+date],['Producto','Color','Talla','Unidades','Coste unitario (€)','Precio unitario (€)','Stock a coste (€)','Stock a PVP (€)']]
  let units=0,cost=0,price=0
  for(const r of items){
@@ -37,19 +34,26 @@ function inventoryBook(items,shop,date){
  }
  const last=rows.length
  rows.push(['TOTAL','','',units,'','',cost/100,price/100])
+ return sheetBook(rows,'Inventario',items.length)
+}
+function sheetBook(rows,title,count=0){
+ const ns='http://schemas.openxmlformats.org/',sheet=ns+'spreadsheetml/2006/main',rel=ns+'officeDocument/2006/relationships'
+ const links=entries=>'<Relationships xmlns="'+ns+'package/2006/relationships">'+entries.map(([kind,path],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/'+kind+'" Target="'+path+'"/>').join('')+'</Relationships>'
+ const xml=s=>s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+ const report=title==='Informe',last=rows.length-1
  const body=rows.map((values,i)=>'<row r="'+(i+1)+'">'+values.map((v,j)=>{
    const col='ABCDEFGH'[j],ref=col+(i+1)
-   if(typeof v==='string')return '<c r="'+ref+'" s="'+(i<2||i===last?1:0)+'" t="inlineStr"><is><t>'+xml(v)+'</t></is></c>'
-   const formula=i===last&&items.length?'SUM('+col+'3:'+col+last+')':j>=6&&i!==last?'D'+(i+1)+'*'+(j===6?'E':'F')+(i+1):''
-   return '<c r="'+ref+'" s="'+(j>=4?2:0)+'">'+(formula?'<f>'+formula+'</f>':'')+'<v>'+v+'</v></c>'
+   if(typeof v==='string')return '<c r="'+ref+'" s="'+(i<2||(report?i===6:i===last)?1:0)+'" t="inlineStr"><is><t>'+xml(v)+'</t></is></c>'
+   const formula=i===last&&count?'SUM('+col+'3:'+col+last+')':j>=6&&i!==last?'D'+(i+1)+'*'+(j===6?'E':'F')+(i+1):''
+   return '<c r="'+ref+'" s="'+((report?i<6:j>=4)?2:0)+'">'+(formula?'<f>'+formula+'</f>':'')+'<v>'+v+'</v></c>'
  }).join('')+'</row>').join('')
  const types=['workbook','styles','worksheets/sheet1'].map((path,i)=>'<Override PartName="/xl/'+path+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+['sheet.main','styles','worksheet'][i]+'+xml"/>').join('')
  return workbookZip({
  '[Content_Types].xml':'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+types+'</Types>',
  '_rels/.rels':links([['officeDocument','xl/workbook.xml']]),
- 'xl/workbook.xml':'<workbook xmlns="'+sheet+'" xmlns:r="'+rel+'"><sheets><sheet name="Inventario" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/workbook.xml':'<workbook xmlns="'+sheet+'" xmlns:r="'+rel+'"><sheets><sheet name="'+title+'"  sheetId="1" r:id="rId1"/></sheets></workbook>',
  'xl/_rels/workbook.xml.rels':links([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']]),
  'xl/styles.xml':'<styleSheet xmlns="'+sheet+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FF146555"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3">'+[0,1,2].map(n=>'<xf xfId="0" fontId="'+(n===1?1:0)+'" fillId="0" borderId="0" numFmtId="'+(n===2?4:0)+'" applyNumberFormat="1" applyFont="1"/>').join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
- 'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+sheet+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="36" customWidth="1"/><col min="2" max="4" width="17" customWidth="1"/><col min="5" max="8" width="24" customWidth="1"/></cols><sheetData>'+body+'</sheetData><autoFilter ref="A2:H'+last+'"/><mergeCells count="1"><mergeCell ref="A1:H1"/></mergeCells></worksheet>'
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+sheet+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="36" customWidth="1"/><col min="2" max="4" width="17" customWidth="1"/><col min="5" max="8" width="24" customWidth="1"/></cols><sheetData>'+body+'</sheetData>'+(report?'':'<autoFilter ref="A2:H'+last+'"/>')+'<mergeCells count="1"><mergeCell ref="A1:H1"/></mergeCells></worksheet>'
  })
 }

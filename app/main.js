@@ -484,7 +484,7 @@ paths.push('M4 21v-3a8 6 0 0 1 16 0v3M12 3a4 4 0 1 0 .1 0','M2 5h12v12H2ZM14 9h5
 paths.push('M5 4h14v18H5ZM9 2h6v5H9ZM9 12h6M9 17h4')
 const icon=i=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'
 const primary=[0,1,2,7,4]
-const parentPage={3:4,5:2,6:1}
+const parentPage={8:0,3:4,5:2,6:1}
 function filteredLink(p,q,exact){
  delete filters[p]
  Object.assign(prefs(p),{q,exact})
@@ -560,6 +560,50 @@ function resetDemo(){
  $('#shop').selectedIndex=2
  clearInventoryView();localStorage.removeItem(key());localStorage.removeItem(chatKey())
  page=0;load()
+}
+let reportDays=7
+const periods=[[1,'Hoy'],[7,'Últimos 7 días'],[30,'Últimos 30 días']]
+function reportRows(db,n,now=new Date()){
+ const start=new Date(now)
+ start.setHours(0,0,0,0)
+ start.setDate(start.getDate()-n+1)
+ const within=t=>t>=start&&t<=now
+ const products=new Map()
+ let income=0,cost=0,expenses=0
+ for(const s of db.sales){
+  if(!within(s.date)||s.status==='Anulado')continue
+  income+=s.price
+  cost+=s.cost
+  for(const line of s.lines||[s]){
+   if(!line.quantity)continue
+   const product=line.name.split(' · ')[0]
+   products.set(product,(products.get(product)||0)+line.quantity)
+  }
+ }
+ for(const p of db.purchases||[])if(within(p.received))expenses+=p.cost
+ const stock=db.items.reduce((sum,r)=>sum+r.stock*r.cost,0)
+ return [['Informe · '+periods.find(([d])=>n===d)[1]],['Indicador','Importe (€)'],
+  ['Ingresos',income/100],['Compras recibidas',expenses/100],['Margen bruto',(income-cost)/100],
+  ['Stock disponible actual a coste',stock/100],['Producto','Unidades'],
+  ...[...products].sort((a,b)=>b[1]-a[1]).slice(0,5)]
+}
+function downloadBook(book,name){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(book)
+ a.download=name+'.xlsx'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function reportView(){
+ const rows=reportRows(data,reportDays)
+ view.innerHTML=`<div class="tools"><label>Periodo<select id="period">${periods.map(([n,t])=>'<option value="'+n+'">'+t+'</option>').join('')}</select></label>
+ <button id="reportExcel">Descargar Excel</button></div>
+ <div class="grid summary">${rows.slice(2,6).map(([label,v])=>'<article>'+label+'<strong>'+money(Math.round(v*100))+'</strong></article>').join('')}</div>
+ <section><h2>Top 5 de productos vendidos</h2><table style="width:100%;text-align:left;overflow-wrap:anywhere;table-layout:fixed"><thead><tr><th>Producto</th><th>Unidades</th></tr></thead>
+ <tbody>${rows.slice(7).map(([p,q])=>'<tr><td>'+escapeText(p)+'</td><td>'+q+'</td></tr>').join('')||'<tr><td colspan="2">Sin ventas en este periodo.</td></tr>'}</tbody></table></section>`
+ $('#period').value=reportDays
+ $('#period').onchange=e=>{reportDays=Number(e.target.value);reportView()}
+ $('#reportExcel').onclick=()=>downloadBook(sheetBook(rows,'Informe'),'Informe-'+reportDays+'d')
 }
 function dashboard(items,sales){
  const now=new Date()
@@ -646,13 +690,14 @@ function dashboard(items,sales){
 function render(){
  if(!data)return
  tabs.forEach((t,i)=>t.className=primary[i]===(parentPage[page]??page)?'active':'')
- const sub={1:[6,'Proveedores'],2:[5,'Clientes'],4:[3,'Asistente'],6:[1,'← Inventario'],5:[2,'← Registrar ventas'],3:[4,'← Mensajes']}[page]
+ const sub={0:[8,'Informe'],8:[0,'← Inicio'],1:[6,'Proveedores'],2:[5,'Clientes'],4:[3,'Asistente'],6:[1,'← Inventario'],5:[2,'← Registrar ventas'],3:[4,'← Mensajes']}[page]
  $('#subnav').innerHTML=sub?'<button class="light" onclick="goTo('+sub[0]+')">'+sub[1]+'</button>':''
- $('#title').textContent=['Resumen','Inventario','Registrar ventas','Asistente de prueba','Mensajes','Clientes','Proveedores','Pedidos'][page]
+ $('#title').textContent=['Resumen','Inventario','Registrar ventas','Asistente de prueba','Mensajes','Clientes','Proveedores','Pedidos','Informe'][page]
  const unread=conversations().filter(c=>!c.read).length
  tabs[4].innerHTML=icon(4)+'<span>Mensajes</span>'+(unread?'<b>'+unread+'</b>':'')
  if(page===4)inbox()
  const {items,sales}=data
+ if(page===8)reportView()
  if(page===0)dashboard(items,sales)
  if(configs[page]){
  const actions=page===1?'<div class="tools"><button data-edit="-1">+ Añadir variante</button><button class="accent" data-export>↓ Descargar Excel</button></div>'+countPanel()+holdPanel():
@@ -738,12 +783,7 @@ view.onclick=e=>{
    load()
    const shop=cloud?.name||$('#shop').selectedOptions[0].textContent
    const date=new Date().toLocaleDateString('sv-SE')
-   const a=document.createElement('a')
-   a.href=URL.createObjectURL(inventoryBook(data.items,shop,date))
-   a.download='Inventario-'+shop.replaceAll(' ','-')+'-'+date+'.xlsx'
-   a.click()
-   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-   return
+   return downloadBook(inventoryBook(data.items,shop,date),'Inventario-'+shop.replaceAll(' ','-')+'-'+date)
  }
  if('refresh' in action){refreshMessages();return}
  if('human' in action){updateChat(selected,null,true);return}

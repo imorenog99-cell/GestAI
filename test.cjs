@@ -196,3 +196,7 @@ console.log('OK: homónimos, recompra y migración local')
 assert.equal(run('photoLimit'),49152)
 assert.rejects(run("resizePhoto({size:5000001,type:'image/jpeg'})"),/photo/)
 assert.rejects(run("resizePhoto({size:50,type:'text/plain'})"),/photo/)
+
+run('var reportDemo=seed()')
+assert.ok(run('reportRows(reportDemo,1)[2][1]<reportRows(reportDemo,7)[2][1] && reportRows(reportDemo,7)[2][1]<reportRows(reportDemo,30)[2][1]'))
+assert.equal(run('reportRows(receive(purchase(reportDemo,0,2),0),1)[3][1]'),22)
