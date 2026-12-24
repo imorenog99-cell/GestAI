@@ -200,3 +200,6 @@ assert.rejects(run("resizePhoto({size:50,type:'text/plain'})"),/photo/)
 run('var reportDemo=seed()')
 assert.ok(run('reportRows(reportDemo,1)[2][1]<reportRows(reportDemo,7)[2][1] && reportRows(reportDemo,7)[2][1]<reportRows(reportDemo,30)[2][1]'))
 assert.equal(run('reportRows(receive(purchase(reportDemo,0,2),0),1)[3][1]'),22)
+
+assert.equal(run('detailSales(reportDemo.sales,new Set([new Date().toDateString()])).length'),8)
+assert.equal(run('detailSales([],new Set([new Date().toDateString()])).length'),0)

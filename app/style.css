@@ -147,3 +147,10 @@ button[data-sell],#checkout button:not(.light),#editor button:not(.light){min-he
  #view summary{min-height:44px;padding-block:10px}
  .chartDay{width:100%;margin:0 0 8px;max-width:100%;min-height:44px}
 }
+.productRank{display:block;width:100%;text-align:left;margin-top:8px}
+.productRank .track{display:block}
+#breakdown{scroll-margin-top:12px}
+@media(max-width:560px){
+ .bars{overflow-x:auto}
+ .bars .bar{min-width:44px}
+}

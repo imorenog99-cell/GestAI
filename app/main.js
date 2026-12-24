@@ -605,6 +605,10 @@ function reportView(){
  $('#period').onchange=e=>{reportDays=Number(e.target.value);reportView()}
  $('#reportExcel').onclick=()=>downloadBook(sheetBook(rows,'Informe'),'Informe-'+reportDays+'d')
 }
+function detailSales(sales,dates,name){
+ return sales.filter(s=>s.quantity!==0&&dates.has(new Date(s.date).toDateString())&&
+  (!name||(s.lines||[s]).some(line=>line.quantity!==0&&line.name===name)))
+}
 function dashboard(items,sales){
  const now=new Date()
  const day=i=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+i)
@@ -647,9 +651,9 @@ function dashboard(items,sales){
  return `<svg class="spark" aria-hidden="true" viewBox="0 0 200 36" preserveAspectRatio="none"><polygon points="0,36 ${coords} 200,36" fill="currentColor" opacity=".13"/><polyline points="${coords}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`
  }
  const peak=Math.max(1,...points.map(p=>p.units))
- const volume=points.map(p=>{
+ const volume=points.map((p,i)=>{
  const text=short(p.date)+' · '+p.count+(p.count===1?' venta · ':' ventas · ')+p.units+(p.units===1?' unidad':' unidades')
- return `<button class="bar" title="${text}" aria-label="${text}"><i style="height:${100*p.units/peak}%;bottom:0;background:#c5bafa"></i><i style="height:${100*p.count/peak}%;bottom:0;background:#6451c8"></i></button>`
+ return `<button class="bar" data-day="${i}" title="${text}" aria-label="${text}"><i style="height:${100*p.units/peak}%;bottom:0;background:#c5bafa"></i><i style="height:${100*p.count/peak}%;bottom:0;background:#6451c8"></i></button>`
  }).join('')
  const best=points.reduce((best,p)=>p.price>best.price?p:best)
  const select=(options,current)=>options.map(([k,t])=>`<option value="${k}" ${k===current?'selected':''}>${t}</option>`).join('')
@@ -664,26 +668,45 @@ function dashboard(items,sales){
  <section><h2>Actividad comercial</h2><div class="legend"><b>● ${after[2]} ${after[2]===1?'venta':'ventas'}</b><b>● ${units} ${units===1?'unidad':'unidades'}</b></div>
  <output id="volumeDetail">Selecciona un día para ver el detalle</output>
  <div class="bars volume">${volume}</div><div class="tools"><small>${short(points[0].date)}</small><small>Hoy</small></div></section></div>
- <div class="panels lower"><section class="recent"><div class="tools"><h2>Mensajes</h2><button class="light" data-all>Ver todos →</button></div>${chatList(conversations().slice(0,3))}</section>
+ <section hidden id="breakdown"></section><div class="panels lower"><section class="recent"><div class="tools"><h2>Mensajes</h2><button class="light" data-all>Ver todos →</button></div>${chatList(conversations().slice(0,3))}</section>
  <section><h2>Más vendidos</h2><small>UNIDADES POR VARIANTE</small>
- ${ranked.map(([name,n])=>`<div class="rank">${escapeText(name)} <b>${n}</b></div><div class="track"><i style="width:${100*n/ranked[0][1]}%"></i></div>`).join('')||'<p>Al registrar ventas verás aquí qué tallas y colores tienen más salida.</p>'}</section>
+ ${ranked.map(([name,n])=>`<button class="light productRank" data-rank="${escapeText(name)}"><span class="rank">${escapeText(name)} <b>${n}</b></span><span class="track"><i style="width:${100*n/ranked[0][1]}%"></i></span></button>`).join('')||'<p>Al registrar ventas verás aquí qué tallas y colores tienen más salida.</p>'}</section>
  </div><h2>Para reponer</h2>${items.map((r,i)=>r.stock<=2?row(r,i):"").join('')||'Todas las variantes tienen más de 2 unidades.'}`
  $('#days').onchange=e=>{days=Number(e.target.value);render()}
  $('#mode').onchange=e=>{mode=e.target.value;render()}
 
+ function showDetail(index,name=''){
+  const dates=index==null?points:[points[index]]
+  const all=detailSales(sales,new Set(dates.map(p=>p.date.toDateString())))
+  const rows=name?detailSales(all,new Set(dates.map(p=>p.date.toDateString())),name):all
+  const panel=$('#breakdown')
+  panel.hidden=false
+  const heading=index==null?name+' · '+days+' días':short(points[index].date)
+  const variants=[...new Set(all.flatMap(s=>(s.lines||[s]).filter(l=>l.quantity!==0).map(l=>l.name)))]
+  panel.innerHTML='<h2>'+escapeText(heading)+'</h2>'+
+   (index==null?'':'<label>Producto<select id="detailProduct"><option value="">Todos</option>'+variants.map(v=>'<option>'+escapeText(v)+'</option>').join('')+'</select></label>')+
+   '<div id="results"></div>'
+  if(index!=null){
+   const select=$('#detailProduct')
+   select.onchange=()=>showDetail(index,select.value)
+   select.value=name
+  }
+  if(rows.length)historyPage(rows)
+  else $('#results').textContent='No hay ventas ese día'
+  panel.scrollIntoView({block:'start'})
+ }
+ view.querySelectorAll?.('[data-rank]').forEach(b=>b.onclick=()=>showDetail(null,b.dataset.rank))
  for(const [chart,output] of [['.bars','#detail'],['.volume','#volumeDetail']]){
  const graph=$(chart)
- graph.onclick=e=>{const btn=e.target.closest('button');if(btn)$(output).textContent=btn.title}
+ graph.onclick=e=>{const btn=e.target.closest('button');if(btn){$(output).textContent=btn.title;showDetail(Number(btn.dataset.point??btn.dataset.day))}}
  if(!window.matchMedia?.('(max-width:560px)').matches)continue
  const picker=document.createElement('select')
  picker.className='chartDay';picker.setAttribute('aria-label','Detalle diario')
  picker.add(new Option('Selecciona un día',''))
  for(const bar of graph.querySelectorAll('button')){
  picker.add(new Option(bar.title,bar.title))
- const mark=document.createElement('span')
- mark.className='bar';mark.append(...bar.children);bar.replaceWith(mark)
  }
- picker.onchange=()=>{if(picker.value)$(output).textContent=picker.value}
+ picker.onchange=()=>{if(picker.value)showDetail(picker.selectedIndex-1)}
  graph.before(picker)
  }
 }
