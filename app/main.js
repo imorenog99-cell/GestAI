@@ -614,6 +614,20 @@ function dashboard(items,sales,rows){
  $('#days').onchange=e=>{days=Number(e.target.value);render()}
  $('#mode').onchange=e=>{mode=e.target.value;render()}
 
+ if(window.matchMedia?.('(max-width:560px)').matches){
+ for(const [chart,output] of [['.bars','#detail'],['.volume','#volumeDetail']]){
+ const graph=$(chart),picker=document.createElement('select')
+ picker.className='chartDay';picker.setAttribute('aria-label','Detalle diario')
+ picker.add(new Option('Selecciona un día',''))
+ for(const bar of graph.querySelectorAll('button')){
+ picker.add(new Option(bar.title,bar.title))
+ const mark=document.createElement('span')
+ mark.className='bar';mark.append(...bar.children);bar.replaceWith(mark)
+ }
+ picker.onchange=()=>{if(picker.value)$(output).textContent=picker.value}
+ graph.before(picker)
+ }
+ }
  $('.volume').onclick=e=>{const btn=e.target.closest('button');if(btn)$('#volumeDetail').textContent=btn.title}
  $('.bars').onclick=e=>{const btn=e.target.closest('button');if(btn)$('#detail').textContent=btn.title}
 }

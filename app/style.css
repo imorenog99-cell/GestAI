@@ -139,3 +139,11 @@ button[data-sell],#checkout button:not(.light),#editor button:not(.light){min-he
  .searchBox #lookup{font-size:14px}
  .searchBox #lookup::placeholder{font-size:13px}
 }
+@media(max-width:560px){
+ html{scroll-padding-bottom:116px}
+ #view button:not(.light):not(.bar),#view [data-chat],#view [data-order],#view [data-reset]{min-height:48px}
+ #view form:not(.searchBox) button:not(.light),#view [data-advance]{order:2;min-height:48px}
+ #view [data-advance],#query button,#vendor button,#purchase button,#countStock button{width:100%}
+ #view summary{min-height:44px;padding-block:10px}
+ .chartDay{width:100%;margin:0 0 8px;max-width:100%;min-height:44px}
+}

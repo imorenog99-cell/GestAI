@@ -26,3 +26,19 @@ La prueba en Chrome de escritorio verificó el registro, la recarga, la búsqued
 - Revisar con el dueño los prototipos previos de catálogo con fotos, reservas y espera, devoluciones y cambios, compras a proveedores y recuentos. No se ampliaron en esta sesión.
 - Antes de conectar Supabase, validar proveedores, clientes, fechas de estado y aislamiento entre tiendas. El SQL está sin desplegar. Las vistas actuales usan datos JSON y agrupan clientes por nombre. Los clientes de ejemplo tienen ID fijo. Nuevo cliente genera un UUID y el selector permite reutilizarlo. Solo en la migración local, los nombres antiguos iguales comparten ID porque no había información para distinguirlos. No se puede reconstruir automáticamente la separación de esos historiales.
 - No usar datos de clientes reales ni guardar secretos en GitHub.
+## Comprobación en Chrome a 375 px
+
+Se abrió una copia aislada de Moda Centro en ocho marcos de 375 píxeles. En cada vista se midieron el exceso de ancho del documento y la altura mínima de los botones visibles.
+
+| Vista | Exceso horizontal | Altura mínima |
+| --- | ---: | ---: |
+| Inicio | 0 px | 44 px |
+| Inventario | 0 px | 44 px |
+| Registrar ventas | 0 px | 44 px |
+| Pedidos | 0 px | 44 px |
+| Mensajes | 0 px | 44 px |
+| Clientes | 0 px | 44 px |
+| Proveedores | 0 px | 44 px |
+| Asistente | 0 px | 44 px |
+
+Las acciones principales se ajustaron a 48 px y los gráficos ofrecen selección del día para evitar pulsar barras estrechas. Se revisó el diseño en Chrome de escritorio con ancho móvil, sin emular un teléfono físico.
