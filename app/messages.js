@@ -104,7 +104,7 @@ function assistantSnapshot(db){
  }
 }
 
-function assistantView(items){
+function assistantView(items,request=location.protocol==='file:'?null:api){
  view.innerHTML=`<form id="query"><label>Pregunta por productos o pedidos<input required maxlength="600" value="¿Queda camiseta negra en talla M?"></label>
  <button>Consultar</button></form><p id="aiStatus" role="status"></p>
  <p class="line" id="reply" role="status" hidden></p><small id="assistantMode"></small>`
@@ -125,12 +125,12 @@ function assistantView(items){
   reply.hidden=true
   button.disabled=true
   try{
-   if(location.protocol==='file:'){
+   if(!request){
     unavailable('Abre Datika con Iniciar.cmd para conectar con el servidor de IA.')
    }else{
     status.textContent=check?'Comprobando disponibilidad…':'Consultando…'
     const body=check?{demo,check:true}:{question,previous,...(demo?assistantSnapshot(data):{})}
-    const result=await api('ask',body)
+    const result=await request('ask',body)
     if(!form.isConnected)return
     if(result.available!==false){
      status.textContent=''

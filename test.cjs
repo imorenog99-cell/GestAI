@@ -249,3 +249,20 @@ assert.equal(sidebar("$('#storeName').textContent"),'Moda Centro')
 sidebar("$('#shop').selectedOptions=[{textContent:'Distrito Sur'}];$('#shop').onchange()")
 assert.equal(sidebar("$('#storeName').textContent"),'Distrito Sur')
 console.log('OK: nombre de la tienda en el menú lateral')
+
+const emergency=openApp()
+emergency('data=seed();numberOrders(data)')
+for(const [question,expected] of [
+ ['hola, queda la camiseta negra en M?',/26 ud/],
+ ['¿tenéis zapatillas blancas del 39?',/33 ud/],
+ ['¿cuánto cuesta la sudadera azul?',/No puedo/],
+ ['¿qué tallas hay de la camiseta negra?',/M \(26 ud/],
+ ['¿dónde está mi pedido 241?',/No puedo/],
+ ['¿hacéis envíos a Valencia?',/personal/],
+ ['¿puedo cambiar la talla?',/personal/],
+ ['quiero hablar con una persona',/personal/],
+ ['¿me haces un descuento?',/personal/],
+ ['tenies la camseta negra en M?',/26 ud/]
+])assert.match(emergency('answer(data.items,'+JSON.stringify(question)+')'),expected)
+assert.doesNotMatch(emergency('JSON.stringify(assistantSnapshot(data))'),/customer|photo|supplier|cost|email/i)
+console.log('OK: diez preguntas en modo local y envío mínimo de datos')

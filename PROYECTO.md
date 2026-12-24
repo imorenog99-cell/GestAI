@@ -57,7 +57,15 @@ Pasaron node test.cjs y node backend.test.cjs. En Chrome, la camiseta negra M pa
 
 ## Asistente
 
-Mensajes → Asistente ejecuta answer en el navegador sobre datos locales. No llama a OpenAI. Solo una petición explícita al backend autenticado /api/ask invoca assistant.cjs con los datos de la tienda. Requiere una clave de OpenAI en el servidor para consultar el modelo. Sin ella devuelve una derivación.
+Abre Iniciar.cmd y entra en Mensajes → Asistente en http://127.0.0.1:4173/. Abrir index.html como archivo solo permite el modo local. Cada origen tiene su propio almacenamiento de demo.
+
+El servidor lee OPENAI_API_KEY del entorno o del archivo .env privado de la raíz, excluido de Git. Reinicia Node al cambiar la configuración. No escribas la clave en el chat, el navegador ni el repositorio. OPENAI_MODEL permite sustituir gpt-4.1-mini. La comprobación al abrir la vista solo indica si hay una clave configurada. Una consulta válida admite hasta 600 caracteres y la llamada del servidor a OpenAI tiene un límite de 20 segundos.
+
+El navegador envía la consulta a /api/ask. La demo incluye las variantes necesarias, cantidades, precios, referencias y estados de pedidos y políticas disponibles. No incluye costes, fotos ni fichas de clientes. Se permite esta vía de demo sin sesión solo en la dirección local 127.0.0.1, con origen verificado y hasta 12 consultas por minuto para todo el proceso. No exponer esta vía a través de un proxy. Con sesión de tienda el servidor usa el espacio autenticado e ignora los datos de demo enviados por el cliente.
+
+Solo se envían a OpenAI la pregunta, instrucciones y definiciones de herramientas. Usa exclusivamente datos ficticios en las preguntas. El modelo propone una herramienta y argumentos. El servidor comprueba los datos, responde sin copiar texto libre del modelo y admite un seguimiento de precio con el último producto identificado en esa vista. Las consultas ambiguas piden aclaración. Si falta información o hay descuentos, ofertas o plazos especiales se indica consultar al personal. La demo no contacta a empleados. Un borrador no reserva ni vende y se limita a una unidad.
+
+Si falta la clave se muestra «Asistente con IA no disponible: falta la clave de OpenAI en el servidor». La demo muestra «Demo local» y permite respuestas limitadas de emergencia. Un fallo de conexión o de la API tiene un aviso distinto. El modo autenticado no usa datos locales de emergencia.
 
 ## Aviso de Clientes
 
@@ -111,3 +119,24 @@ Solo en la bandeja y el chat, WhatsApp usa #25D366 y respuestas propias #E7F8EE.
 Evolución diaria alterna #059669, #14B8A6, #84CC16, #047857, #10B981, #0D9488 y #65A30D. Actividad comercial identifica ventas con #047857 y unidades con #A3E635 tanto en las barras como en los puntos de la leyenda. Las cifras permanecen oscuras. Los minigráficos y Más vendidos comparten los tonos verdes. Informe conserva sus cifras y su tabla sin gráficas.
 
 Verificación en Chrome con datos ficticios a 1360 y 375 px. Se revisaron la lista, ambos chats y la leyenda, y se abrió el detalle diario desde las dos gráficas. Pasaron node test.cjs y node backend.test.cjs.
+
+### Pruebas del asistente con Moda Centro
+
+Resultados del modo local en Chrome y del servidor con selección de herramientas simulada. Son pruebas de validación y presentación, no una medición de la comprensión de un modelo real.
+
+| Consulta | Resultado observado |
+| --- | --- |
+| hola, queda la camiseta negra en M? | 26 unidades, 25 € |
+| ¿tenéis zapatillas blancas del 39? | 33 unidades, 69 € |
+| ¿cuánto cuesta la sudadera azul? | No confirma el precio. Solo hay sudaderas blancas y arena. |
+| ¿qué tallas hay de la camiseta negra? | S (9), M (26) y XL (17). L está agotada. |
+| ¿dónde está mi pedido 241? | No se confirma. La demo inicial termina en el 240. |
+| ¿hacéis envíos a Valencia? | Consulta al personal por falta de política de envíos. |
+| ¿puedo cambiar la talla? | Consulta al personal por falta de condiciones de cambios. |
+| quiero hablar con una persona | Indica consultar al personal. No simula una transferencia real. |
+| ¿me haces un descuento? | Lo remite al personal sin aplicar descuentos. |
+| tenies la camseta negra en M? | 26 unidades, 25 €. Reconoce las dos erratas. |
+
+Pasaron node test.cjs y node backend.test.cjs. Este último ejecuta assistant.test.cjs en un proceso aislado con la red de OpenAI simulada. También se probaron la ambigüedad, el seguimiento de precio, un pedido existente, los límites de entrada y la ausencia de cambios en el inventario.
+
+En Chrome a 1280 y 375 px se probó una copia aislada de la interfaz con la respuesta de disponibilidad generada por el backend sin clave. Se verificaron el aviso, el modo de emergencia y las diez frases repartidas entre ambos tamaños. La petición HTTP de prueba a 127.0.0.1 fue bloqueada en el entorno de ejecución y Chrome mostró una versión anterior en ese puerto. Queda pendiente comprobar el recorrido completo en el servidor local actualizado y repetir las consultas con una clave válida. La simulación no permite valorar el acierto del modelo ni el acceso de la cuenta.

@@ -73,3 +73,6 @@ for(const [,rpc,name] of endpoints){
 assert.ok(sql.includes('grant execute on function public.g_save(bigint,jsonb) to authenticated'))
 assert.ok(sql.includes('m.shop=w.shop and m.can_edit'))
 console.log('OK: contrato SQL estático y RLS')
+
+// Aislar el transporte simulado de las demás pruebas del backend.
+require('node:child_process').execFileSync(process.execPath,[require.resolve('./assistant.test.cjs')],{stdio:'inherit'})
