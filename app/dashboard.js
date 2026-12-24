@@ -25,11 +25,11 @@ function chartAxis(values,euros=false){
   const label=euros?chartMoney(v):v.toLocaleString('es-ES')
   ticks.push(`<span style="bottom:${scale(v-low)}%">${label}</span>`)
  }
- return {low,scale,labels:'<div class="axisY" aria-hidden="true">'+ticks.join('')+'</div>',interval:scale(step)}
+ return {low,scale,labels:'<div class="axisY" aria-hidden="true">'+ticks.join('')+'</div>'}
 }
 const chartMoney=cents=>(cents/100).toLocaleString('es-ES',{minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2})+' €'
 function plotted(axis,bars,kind=''){
- return `<div class="plot">${axis.labels}<div class="bars ${kind}" style="--step:${axis.interval}%">${bars}</div></div>`
+ return `<div class="plot">${axis.labels}<div class="bars ${kind}">${bars}</div></div>`
 }
 function barLabels(date,value,position){
  const day=date.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})
