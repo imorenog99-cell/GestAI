@@ -104,6 +104,7 @@ function assistantView(items){
  <p class="line" id="reply" role="status" hidden></p><small id="assistantMode"></small>`
  const form=$('#query'),input=$('#query input'),button=$('#query button')
  const mode=$('#assistantMode'),status=$('#aiStatus'),reply=$('#reply')
+ let previous=[]
  const demo=!cloud
  const fallback='Demo local: responde solo con los datos de la demo. Sin IA ni envío de mensajes.'
  const offline='Asistente con IA no disponible: no se pudo contactar con el servidor.'
@@ -121,13 +122,14 @@ function assistantView(items){
     unavailable('Abre Datika con Iniciar.cmd para conectar con el servidor de IA.')
    }else{
     status.textContent=check?'Comprobando disponibilidad…':'Consultando…'
-    const body=check?{demo,check:true}:{question,...(demo?assistantSnapshot(data):{})}
+    const body=check?{demo,check:true}:{question,previous,...(demo?assistantSnapshot(data):{})}
     const result=await api('ask',body)
     if(!form.isConnected)return
     if(result.available!==false){
      status.textContent=''
      mode.textContent='Asistente automatizado · OpenAI interpreta la consulta. Los datos se comprueban en la tienda.'
      if(!check){
+      previous=result.context||[]
       reply.textContent=result.text
       reply.hidden=false
      }

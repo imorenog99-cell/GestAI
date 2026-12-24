@@ -17,7 +17,7 @@ function demoAsk(body){
  demoCalls=demoCalls.filter(t=>now-t<60000)
  if(demoCalls.length>=12)throw Error('límite')
  demoCalls.push(now)
- return assistant.ask({items,sales,policies},question)
+ return assistant.ask({items,sales,policies},question,body.previous)
 }
 async function sb(path,token,body){
  const key=env.SUPABASE_PUBLISHABLE_KEY
@@ -60,7 +60,7 @@ async function route(path,body,token,local=false){
  }
  if(path==='ask'){
   const {state}=await workspace(token)
-  return body.check?assistant.availability():assistant.ask(state,body.question)
+  return body.check?assistant.availability():assistant.ask(state,body.question,body.previous)
  }
  if(path==='save')return {revision:await sb('/rest/v1/rpc/g_save',token,body)}
  throw Error('route')
