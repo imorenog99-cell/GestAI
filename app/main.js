@@ -2,6 +2,8 @@
 
 function render(){
  if(!data)return
+ const shop=$('#shop').selectedOptions?.[0]?.textContent||''
+ $('#storeName').textContent=cloud?.name||shop.replace(/ · Demo$/,'')
  tabs.forEach((t,i)=>t.className=primary[i]===(parentPage[page]??page)?'active':'')
  const sub={0:[8,'Informe'],8:[0,'← Inicio'],1:[6,'Proveedores'],2:[5,'Clientes'],4:[3,'Asistente'],6:[1,'← Inventario'],5:[2,'← Registrar ventas'],3:[4,'← Mensajes']}[page]
  $('#subnav').innerHTML=sub?'<button class="light" onclick="goTo('+sub[0]+')">'+sub[1]+'</button>':''
