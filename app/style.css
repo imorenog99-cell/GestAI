@@ -154,3 +154,5 @@ button[data-sell],#checkout button:not(.light),#editor button:not(.light){min-he
  .bars{overflow-x:auto}
  .bars .bar{min-width:44px}
 }
+#period,#detailProduct{display:block;max-width:100%;margin:5px 0}
+#detailProduct{width:100%}

@@ -4,11 +4,14 @@ const storage=new Map()
 function openApp(){
  const elements={}
  const context=vm.createContext({
- crypto:require('node:crypto'),structuredClone,window:{scrollTo(){}},location:{protocol:'file:'},confirm:()=>true,
+ Blob,TextEncoder,crypto:require('node:crypto'),structuredClone,window:{scrollTo(){}},location:{protocol:'file:'},confirm:()=>true,
  document:{querySelector:s=>elements[s]??={selectedIndex:0,value:"",close(){}},querySelectorAll:()=>[{}, {}, {}, {}, {}]},
  localStorage:{removeItem:k=>storage.delete(k),getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
  })
- vm.runInContext(fs.readFileSync('app/main.js','utf8'),context)
+ const html=fs.readFileSync('app/index.html','utf8')
+ for(const [,file] of html.matchAll(/<script src="([\w.-]+)"><\/script>/g)){
+  vm.runInContext(fs.readFileSync('app/'+file,'utf8'),context,{filename:file})
+ }
  return code=>vm.runInContext(code,context)
 }
 let run=openApp()
@@ -86,8 +89,8 @@ console.log('OK: gráficos, unidades y comparativa')
 run=openApp()
 run("save(sale(data,1,1,'Eva'));data.sales.reverse();save(data)")
 run=openApp()
-assert.equal(run("orderNo(0)"),'#0001')
-assert.equal(run("orderNo(1)"),'#0002')
+assert.equal(run("data.sales[0].orderNumber"),'#0001')
+assert.equal(run("data.sales[1].orderNumber"),'#0002')
 console.log('OK: numeración fija')
 run('data=sample(true)')
 assert.equal(run("checkout(data,[{i:0,quantity:5},{i:0,quantity:3}],'a',0,'Tarjeta')"),null)
@@ -219,3 +222,16 @@ assert.equal(run('needsStock({stock:4,minimum:2})'),false)
 assert.equal(run("filtered(7,{sales:['2026-01-01','2026-01-07','2026-01-08','2026-01-06'].map((d,i)=>({date:+new Date(d+'T23:59:59'),status:i===3?'Enviado':'Pendiente'}))},{q:'',pick:1,sort:'recent',from:'2026-01-01',to:'2026-01-07'}).length"),2)
 
 assert.equal(run("filtered(1,reportDemo,{q:'mc-0002',sort:'az',pick:0}).length"),1)
+
+async function verifyReport(){
+ for(const n of [1,7,30]){
+  const rows=run('reportRows(reportDemo,'+n+')')
+  const book=run("sheetBook(reportRows(reportDemo,"+n+"),'Informe')")
+  const xml=await book.text()
+  assert.equal((xml.match(/<sheet name=/g)||[]).length,1)
+  assert.ok(xml.includes('<sheet name="Informe"'))
+  assert.deepEqual([...xml.matchAll(/<v>([^<]+)<\/v>/g)].map(m=>Number(m[1])),Array.from(rows.flat().filter(x=>typeof x==='number')))
+ }
+ console.log('OK: una hoja con importes y unidades de los tres periodos')
+}
+verifyReport().catch(error=>{console.error(error);process.exitCode=1})

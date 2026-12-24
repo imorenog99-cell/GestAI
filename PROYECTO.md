@@ -62,3 +62,31 @@ Mensajes → Asistente ejecuta answer en el navegador sobre datos locales. No ll
 ## Aviso de Clientes
 
 Los historiales antiguos con el mismo nombre no se pueden separar automáticamente. La demo conserva la agrupación original y muestra este aviso. Para homónimos nuevos elige Nuevo cliente.
+
+## Revisión 3 · Gestión interna
+
+- Inicio → Informe comparte datos con el Excel de una hoja. Los periodos son días naturales locales, incluido hoy. El margen bruto resta el coste histórico de lo vendido a los ingresos. Compras suma el coste de mercancía recibida en el periodo, sin contar encargos pendientes ni restar ese importe de nuevo del margen. El stock disponible se valora al coste actual en cualquier periodo. El top agrupa las variantes por producto y ordena por unidades.
+- Las barras de ingresos, margen y actividad abren el detalle diario, filtrable por variante. Más vendidos abre los pedidos de esa variante en el periodo. Se muestra el pedido entero para conservar el contexto de ventas de varias líneas.
+- Solo el propietario usa esta demo local. No hay autenticación local ni separación de roles. El borrado, la anulación y las correcciones manuales se reservan al modo local. Antes de ofrecerlos a terceros hace falta verificar permisos en el servidor. No hay despliegue. El servidor escucha en 127.0.0.1 y el acceso externo requeriría un proxy.
+- Los pedidos anulados permanecen en Pedidos con su importe original, fecha y estado. Se excluyen de ventas, totales de clientes e informes. Anular repone las líneas una vez. No se pueden borrar variantes con ventas, reservas o compras pendientes. El ajuste registra fecha, motivo, cantidad anterior y nueva.
+- Inventario admite SKU opcional y mínimo por variante (2 por defecto). Agotados se separa de Poco stock. Pedidos combina Desde y Hasta inclusivos con estado, texto y ordenación.
+
+### Organización del código
+
+Al empezar había 800 líneas en main.js. Quedan 100. El conjunto de los 14 archivos que lo sustituyen suma 976 líneas con las nuevas funciones. Son scripts clásicos de Vanilla JS cargados en orden desde index.html para conservar la apertura local desde archivo. Comparten ámbito. Las pruebas leen ese mismo orden. El servidor y la caché local incluyen los nuevos scripts.
+
+- core.js, demo.js y storage.js contienen utilidades, ejemplos, migración y persistencia.
+- filters.js, navigation.js y main.js coordinan filtros, navegación, vistas y eventos.
+- inventory.js, suppliers.js y directory.js gestionan variantes, compras y directorios.
+- sales.js y orders.js gestionan ventas, seguimiento, anulaciones y protección de referencias.
+- messages.js contiene Mensajes y el asistente local. dashboard.js y report.js generan el resumen y el informe. excel.js reutiliza la creación del libro para inventario e informe.
+- Se comparte el recuento por producto y variante, la descarga, las opciones de listas y la selección de ventas vigentes. Se retiró el acceso redundante orderNo.
+
+### Comprobaciones
+
+Pasaron node test.cjs y node backend.test.cjs. En Chrome se usó una copia aislada de la app en escritorio y en un marco de 375 px (360 útiles con la barra de desplazamiento), sin exceso de ancho de página observado.
+
+- Informe de 7 días con 4.738,70 € de ingresos y de 30 días con 20.301,10 €. La única hoja descargada a 30 días coincide con la pantalla, incluidos 0 € en compras recibidas, 11.368,50 € de margen, 45.024,32 € en stock y las cinco cantidades 38, 37, 36, 36 y 35. Las pruebas automáticas cubren los tres periodos y compras recibidas.
+- Se abrió el detalle del 24 de diciembre, el del día 18 con filtro de variante en móvil y un día sin ventas en Lino Studio.
+- Variante TEST-88 con 8 unidades y precio editado de 18 a 20 €. Tras vender 2 y recargar quedaron 6. El pedido #0241 se encontró por número después de registrar #0242. Con 4 unidades, mínimo 5 activó la alerta y 2 la retiró. Las anulaciones devolvieron 4 → 6 → 8. Borrado bloqueado con ventas y permitido sin ventas en la copia de Lino Studio.
+- Del 12 al 18 de diciembre hubo 56 pedidos. En móvil del 18 al 24 hubo 58 con las dos ventas de prueba, 7 pendientes tras la primera anulación. Limpiar recuperó la lista. Se comprobaron SKU, mínimo, aviso del asistente, las seis consultas y restablecimiento a 240 pedidos.
