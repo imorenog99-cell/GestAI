@@ -46,10 +46,10 @@ grant execute on function public.g_save(bigint,jsonb) to authenticated;
 create view public.g_suppliers with(security_invoker=true) as
  select shop,s->>'name' as name,s->>'email' as email from public.g_workspace cross join lateral jsonb_array_elements(state->'suppliers') s;
 create view public.g_customers with(security_invoker=true) as
- select shop,s->>'customer' as name,count(*) as orders from public.g_workspace cross join lateral jsonb_array_elements(state->'sales') s
- where nullif(s->>'customer','') is not null group by 1,2;
+ select shop,s->>'customerId' as customer_id,s->>'customer' as name,count(*) as orders from public.g_workspace cross join lateral jsonb_array_elements(state->'sales') s
+ where nullif(s->>'customerId','') is not null group by 1,2,3;
 create view public.g_orders with(security_invoker=true) as
- select shop,(s->>'number')::bigint as number,s->>'customer' as customer,s->'lines' as lines,s->>'status' as status,
+ select shop,(s->>'number')::bigint as number,s->>'customerId' as customer_id,s->>'customer' as customer,s->'lines' as lines,s->>'status' as status,
  to_timestamp((s->>'date')::double precision/1000) as created_at,
  to_timestamp((s->'events'->>'Enviado')::double precision/1000) as shipped_at,
  to_timestamp((s->'events'->>'Entregado')::double precision/1000) as delivered_at,

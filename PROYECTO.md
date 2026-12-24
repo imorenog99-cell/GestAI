@@ -24,5 +24,5 @@ La prueba en Chrome de escritorio verificó el registro, la recarga, la búsqued
 
 - Validar una bandeja real de WhatsApp e Instagram con derivación humana y el uso de OpenAI con funciones limitadas a datos verificados.
 - Revisar con el dueño los prototipos previos de catálogo con fotos, reservas y espera, devoluciones y cambios, compras a proveedores y recuentos. No se ampliaron en esta sesión.
-- Antes de conectar Supabase, validar proveedores, clientes, fechas de estado y aislamiento entre tiendas. El SQL está sin desplegar. Las vistas actuales usan datos JSON y agrupan clientes por nombre. Los homónimos requieren identificadores separados.
+- Antes de conectar Supabase, validar proveedores, clientes, fechas de estado y aislamiento entre tiendas. El SQL está sin desplegar. Las vistas actuales usan datos JSON y agrupan clientes por nombre. Los clientes de ejemplo tienen ID fijo. Nuevo cliente genera un UUID y el selector permite reutilizarlo. Solo en la migración local, los nombres antiguos iguales comparten ID porque no había información para distinguirlos. No se puede reconstruir automáticamente la separación de esos historiales.
 - No usar datos de clientes reales ni guardar secretos en GitHub.

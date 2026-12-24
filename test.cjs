@@ -4,7 +4,7 @@ const storage=new Map()
 function openApp(){
  const elements={}
  const context=vm.createContext({
- structuredClone,window:{scrollTo(){}},location:{protocol:'file:'},confirm:()=>true,
+ crypto:require('node:crypto'),structuredClone,window:{scrollTo(){}},location:{protocol:'file:'},confirm:()=>true,
  document:{querySelector:s=>elements[s]??={selectedIndex:0,value:"",close(){}},querySelectorAll:()=>[{}, {}, {}, {}, {}]},
  localStorage:{removeItem:k=>storage.delete(k),getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
  })
@@ -65,7 +65,7 @@ run('page=7;render()')
 assert.match(run("$('#results').innerHTML"),/Pedido #0241/)
 assert.ok(run('data.sales[0].events.Enviado'))
 const click=key=>run("view.onclick({target:{closest:()=>({dataset:{"+key+":'0'}})}})")
-click('customer')
+run("view.onclick({target:{closest:()=>({dataset:{customer:data.sales[0].customerId}})}})")
 assert.equal(run('page'),5)
 assert.match(run("$('#results').innerHTML"),/Cliente prueba/)
 run("view.onclick({target:{closest:()=>({dataset:{order:'#0241'}})}})")
@@ -183,3 +183,13 @@ run('page=1;render()')
 assert.match(run("$('#subnav').innerHTML"),/Proveedores/)
 run('page=2;render()')
 assert.match(run("$('#subnav').innerHTML"),/Clientes/)
+run("data=sample(true);data=sale(data,0,1,'Eva');data=sale(data,1,2,'Eva')")
+assert.equal(run('customers().length'),2)
+assert.equal(run('filtered(5,data,{q:"eva",sort:"spent"})[0].price'),5000)
+assert.equal(run('filtered(5,data,{q:data.sales[1].customerId,sort:"spent"})[0].price'),3000)
+run("data=checkout(data,[{i:0,quantity:1}],'Eva',0,'Sin especificar',data.sales[1].customerId)")
+assert.equal(run('filtered(5,data,{q:"eva",sort:"spent"})[0].orders.length'),2)
+run("data.sales.forEach(s=>delete s.customerId);migrateLocalClients(data)")
+assert.equal(run('customers().length'),1)
+assert.equal(run('migrateLocalClients(data)'),false)
+console.log('OK: homónimos, recompra y migración local')

@@ -20,11 +20,25 @@ function seed(){
  const sales=Array.from({length:240},(_,i)=>{
  const r=items[(i*37+Math.floor(i/7))%items.length],quantity=1+(i%5===0?2:i%3===0?1:0)
  const date=new Date();date.setDate(date.getDate()-Math.floor(i/8));if(i>=8)date.setHours(18-i%8,i%60)
- return {name:label(r),quantity,customer:clients[i%clients.length],cost:r.cost*quantity,price:r.price*quantity,date:+date,status:statuses[i<6?0:i<18?1:2]}
+ return {name:label(r),quantity,customer:clients[i%clients.length],customerId:demoId(i%clients.length),cost:r.cost*quantity,price:r.price*quantity,date:+date,status:statuses[i<6?0:i<18?1:2]}
  })
  return {items,sales,suppliers}
 }
-function customers(){return [...new Set(data.sales.map(s=>s.customer).filter(Boolean))]}
+const demoId=i=>'MC-'+String(i+1).padStart(3,'0')
+function customers(db=data){
+ return [...new Map(db.sales.filter(s=>s.customerId).map(s=>[s.customerId,{id:s.customerId,name:s.customer}])).values()]
+}
+function migrateLocalClients(db){
+ const legacy=new Map()
+ for(const s of db.sales){
+ if(!s.customer||s.customerId)continue
+ const key=norm(s.customer),i=clients.findIndex(n=>norm(n)===key)
+ if(!legacy.has(key))legacy.set(key,i>=0&&$('#shop').selectedIndex===2?demoId(i):'ant-'+crypto.randomUUID())
+ s.customerId=legacy.get(key)
+ }
+ return legacy.size>0
+}
+function clientLabel(c){return c.name+' · '+c.id.slice(-8)}
 function purchase(db,i,q){
  const r=db.items[i]
  if(!r?.supplier||!Number.isInteger(q)||q<1||q>999999)return null
@@ -63,9 +77,9 @@ function filtered(p,db=data,f=prefs(p)){
  (!f.supplier||r.supplier===f.supplier)&&[true,r.stock>0,r.stock>0&&r.stock<=2,r.stock===0][f.pick])
  if(p===5){
  const clients=new Map()
- for(const s of db.sales)if(s.customer&&matches(s.customer,f.q)&&(!f.exact||s.customer===f.exact)){
- if(!clients.has(s.customer))clients.set(s.customer,{name:s.customer,price:0,orders:[]})
- const c=clients.get(s.customer);c.price+=s.price;c.orders.push(s)
+ for(const s of db.sales)if(s.customer&&matches(s.customer+" "+s.customerId,f.q)&&(!f.exact||s.customerId===f.exact)){
+ if(!clients.has(s.customerId))clients.set(s.customerId,{id:s.customerId,name:s.customer,price:0,orders:[]})
+ const c=clients.get(s.customerId);c.price+=s.price;c.orders.push(s)
  }
  rows=[...clients.values()]
  }
@@ -78,7 +92,7 @@ function filtered(p,db=data,f=prefs(p)){
  const until=f.to?new Date(f.to+'T00:00:00'):null
  if(until)until.setDate(until.getDate()+1)
  rows=db.sales.map((r,i)=>({...r,i})).filter(s=>{
- if(!matches([s.orderNumber,s.customer,s.name].join(' '),f.q))return false
+ if(!matches([s.orderNumber,s.customer,s.customerId,s.name].join(' '),f.q))return false
  if(p===7)return !f.pick||(s.status||'Entregado')===statuses[f.pick-1]
  return (!f.pick||s.date>=+start&&s.date<=Date.now())&&(!f.from||s.date>=+new Date(f.from+'T00:00:00'))&&(!until||s.date<+until)
  })
@@ -133,9 +147,9 @@ function bindFilters(){
  update()
 }
 function directoryList(list){
- if(page===5)$('#results').innerHTML=list.map(({name:n,orders})=>{
- const id=conversations().findIndex(c=>c.name===n)
- return `<section><div class="tools"><b>${escapeText(n)}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${prefs(5).exact?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+s.orderNumber+'">'+s.orderNumber+' · '+escapeText(s.status||'Entregado')+'</button> '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
+ if(page===5)$('#results').innerHTML=list.map(({id:customerId,name:n,orders})=>{
+ const id=conversations().findIndex(c=>c.customerId===customerId)
+ return `<section><div class="tools"><b>${escapeText(clientLabel({name:n,id:customerId}))}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(orders.reduce((t,s)=>t+s.price,0))}<details ${prefs(5).exact?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p><button class="light" data-order="'+s.orderNumber+'">'+s.orderNumber+' · '+escapeText(s.status||'Entregado')+'</button> '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
  }).join('')
  if(page===6)$('#results').innerHTML=list.map(v=>{
  const list=v.list
@@ -219,7 +233,7 @@ function orderList(results){
  return `<li class="${j<=pos?'done':''}">${j<=pos?'✓ ':''}${st} <small>${stamp?new Date(stamp).toLocaleString('es-ES'):j<=pos?'Fecha sin registrar':''}</small></li>`
  }).join('')
  return `<section class="ticket"><div class="tools"><b>Pedido ${s.orderNumber}</b><span class="badge state${pos}">${state}</span></div>
- ${s.customer?'<button class="buyer" data-customer="'+i+'">'+escapeText(s.customer)+' →</button>':'<button class="light" data-assign="'+i+'">Asignar cliente</button>'}
+ ${s.customer?'<button class="buyer" data-customer="'+escapeText(s.customerId)+'">'+escapeText(s.customer)+' →</button>':'<button class="light" data-assign="'+i+'">Asignar cliente</button>'}
  <div class="tools"><span>${receipt(s)}</span><b>${money(s.price)}</b></div>
  <div class="tools"><details><summary>Seguimiento · ${new Date(s.date).toLocaleDateString('es-ES')}</summary><ul>${timeline}</ul></details>
  ${pos<2&&s.customer?'<button data-advance="'+i+'">Marcar '+statuses[pos+1].toLowerCase()+'</button>':''}</div>${afterSales(s,i)}</section>`
@@ -275,7 +289,7 @@ function load(){
  raw=localStorage.getItem(key())
  data=raw===null?($('#shop').selectedIndex===2?seed():sample($('#shop').selectedIndex)):JSON.parse(raw)
  data.suppliers??=[]
- const migrate=data.sales.some(s=>!s.orderNumber)
+ const migrate=migrateLocalClients(data)||data.sales.some(s=>!s.orderNumber)
  numberOrders(data)
  if(migrate||raw===null&&$('#shop').selectedIndex===2){raw=JSON.stringify(data);localStorage.setItem(key(),raw)}
  render()
@@ -293,7 +307,7 @@ function save(next){
 function sale(db,i,quantity=1,customer=''){
  return checkout(db,[{i:Number(i),quantity}],customer,0,'Tarjeta')
 }
-function checkout(db,basket,customer,discount,payment){
+function checkout(db,basket,customer,discount,payment,customerId){
  if(!['Tarjeta','Bizum','Efectivo','Transferencia','Sin especificar'].includes(payment)||!basket.length||!Number.isSafeInteger(discount)||discount<0)return null
  const next=structuredClone(db), lines=[]
  let price=0,cost=0,quantity=0
@@ -305,7 +319,7 @@ function checkout(db,basket,customer,discount,payment){
  }
  if(discount>price)return null
  numberOrders(next)
- next.sales.unshift({orderNumber:formatOrder(++next.lastOrder),number:next.lastOrder,lines,name:lines.map(l=>l.name).join(' / '),quantity,customer:customer.trim(),status:statuses[0],price:price-discount,cost,discount,payment,date:Date.now()})
+ next.sales.unshift({orderNumber:formatOrder(++next.lastOrder),number:next.lastOrder,lines,name:lines.map(l=>l.name).join(' / '),quantity,customer:customer.trim(),customerId:customer.trim()?(customerId||crypto.randomUUID()):null,status:statuses[0],price:price-discount,cost,discount,payment,date:Date.now()})
  return next
 }
 function receipt(s){
@@ -315,7 +329,15 @@ function receipt(s){
 function showCart(first){
  const form=$('#checkout'),more=$('#more'),cart=$('#cart'),basket=[{i:Number(first),quantity:1}]
  form.reset()
- $('#buyers').innerHTML=customers().map(n=>'<option>'+escapeText(n)+'</option>').join('')
+ const buyers=$('#buyers'),people=customers()
+ buyers.innerHTML='<option value="">Nuevo cliente</option>'+people.map(c=>'<option value="'+escapeText(c.id)+'">'+escapeText(clientLabel(c))+'</option>').join('')
+ buyers.onchange=()=>{
+ const field=form.elements.customer
+ field.value=people.find(c=>c.id===buyers.value)?.name||''
+ field.readOnly=!!buyers.value
+ }
+ buyers.onchange()
+ const discount=()=>Math.round(100*Number(form.elements.discount.value))
  const discount=()=>Math.round(100*Number(form.elements.discount.value))
  function total(){
  const sum=basket.reduce((v,l)=>v+data.items[l.i].price*l.quantity,0)
@@ -335,7 +357,7 @@ function showCart(first){
  e.preventDefault()
  const customer=form.elements.customer.value.trim()
  if(!customer)return alert('Indica el cliente.')
- const next=checkout(data,basket,customer,discount(),'Sin especificar')
+ const next=checkout(data,basket,customer,discount(),'Sin especificar',buyers.value)
  if(!next)return alert('Revisa productos, cantidades y descuento.')
  $('#order').close();save(next)
  }
@@ -470,7 +492,7 @@ const chatKey=()=>key()+'.chats'
 function conversations(){
  if(cloud)return (cloud.chats||[]).map(c=>({...c,human:data.handoffs?.[c.ch+':'+c.peer]}))
  const saved=JSON.parse(localStorage.getItem(chatKey())||'{}')
- return contacts[$('#shop').selectedIndex].map(([name,ch,msg],id)=>({name,ch,msg,id,read:id===3||id>6,replies:[],...saved[id]}))
+ return contacts[$('#shop').selectedIndex].map(([name,ch,msg],id)=>({name,ch,msg,id,read:id===3||id>6,replies:[],...saved[id],customerId:$('#shop').selectedIndex===2?demoId(id):null}))
 }
 function chatList(list){
  return list.map(c=>`<button class="contact ${selected===c.id&&page===4?'chosen':''}" data-chat="${c.id}"><span class="avatar ch${c.ch}">${escapeText(c.name.slice(0,2))}</span><span class="preview"><b>${escapeText(c.name)}</b> <em class="ch${c.ch}">${channels[c.ch]}</em><span>${c.human?"Atención humana · ":""}${escapeText(c.replies.length?'Tú: '+c.replies.at(-1):c.msg)}</span></span>${c.read?'':'<i aria-label="Sin leer"></i>'}</button>`).join('')
@@ -713,10 +735,10 @@ view.onclick=e=>{
  if('back' in action){selected=-1;render();return}
  if('chat' in action){if(page!==4)filter=0;updateChat(Number(action.chat));window.scrollTo(0,0);return}
  if('order' in action){page=7;delete filters[7];prefs(7).q=action.order;render();window.scrollTo(0,0);return}
- if('customer' in action||'clients' in action){clientFilter=data.sales[action.customer]?.customer||'';page=5;delete filters[5];prefs(5).q=prefs(5).exact=clientFilter;render();window.scrollTo(0,0);return}
+ if('customer' in action||'clients' in action){const client=customers().find(c=>c.id===action.customer);page=5;delete filters[5];prefs(5).q=client?.name||'';prefs(5).exact=client?.id;render();window.scrollTo(0,0);return}
  if('assign' in action){
  const name=prompt('Nombre del cliente')?.trim()
- if(name&&name.length<=100){const next=structuredClone(data);next.sales[action.assign].customer=name;save(next)}
+ if(name&&name.length<=100){const next=structuredClone(data);next.sales[action.assign].customer=name;next.sales[action.assign].customerId=crypto.randomUUID();save(next)}
  return
  }
  if('pick' in action){prefs(page).pick=Number(action.pick);render();return}
