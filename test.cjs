@@ -212,3 +212,6 @@ assert.equal(run('cancelOrder(reportDemo,30)'),null)
 assert.equal(run('removeVariant(soldDemo,1)'),null)
 assert.equal(run('cancelOrder(removeVariant(soldDemo,0),0).items[0].stock'),4)
 assert.equal(run('reportRows(cancelled,1)[2][1]'),0)
+
+assert.equal(run('needsStock({stock:4,minimum:5})'),true)
+assert.equal(run('needsStock({stock:4,minimum:2})'),false)

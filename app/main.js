@@ -62,7 +62,7 @@ let filters={}
 const sortNames={az:'Nombre A → Z',za:'Nombre Z → A',cheap:'Precio de menor a mayor',expensive:'Precio de mayor a menor',few:'Stock de menor a mayor',many:'Stock de mayor a menor',recent:'Fecha más reciente',old:'Fecha más antigua',high:'Importe de mayor a menor',low:'Importe de menor a mayor',buyer:'Cliente A → Z',buyerDesc:'Cliente Z → A',number:'Número de pedido',spent:'Total gastado de mayor a menor',least:'Total gastado de menor a mayor',orders:'Más compras',variants:'Más variantes',units:'Menos unidades'}
 const salesSort=['recent','old','high','low','buyer','buyerDesc']
 const configs={
- 1:['variantes','Producto, color, talla, proveedor, SKU',['az','za','cheap','expensive','few','many'],['Todos','Con stock','Poco stock (1–2)','Agotados']],
+ 1:['variantes','Producto, color, talla, proveedor, SKU',['az','za','cheap','expensive','few','many'],['Todos','Con stock','Poco stock','Agotados']],
  2:['ventas','Cliente, producto o nº de pedido',salesSort,['Todos','Hoy','Últimos 7 días','Últimos 30 días']],
  5:['clientes','Nombre del cliente',['az','za','spent','least','orders'],[]],
  6:['proveedores','Nombre del proveedor',['az','za','variants','units'],['Todos','Con productos por reponer','Sin productos por reponer']],
@@ -77,12 +77,13 @@ function matches(value,q,variant){
  })
 }
 const matchesItem=(r,q)=>matches([r.product,r.color,r.size,r.supplier,r.sku].join(' '),q,r)
+const needsStock=r=>r.stock<=(r.minimum??2)
 const activeSales=db=>db.sales.filter(s=>s.status!=='Anulado')
 function filtered(p,db=data,f=prefs(p)){
  let rows
  if(p===1)rows=db.items.map((r,i)=>({...r,i,name:label(r)})).filter(r=>
  matchesItem(r,f.q)&&
- (!f.supplier||r.supplier===f.supplier)&&[true,r.stock>0,r.stock>0&&r.stock<=2,r.stock===0][f.pick])
+ (!f.supplier||r.supplier===f.supplier)&&[true,r.stock>0,r.stock>0&&needsStock(r),r.stock===0][f.pick])
  if(p===5){
  const clients=new Map()
  for(const s of activeSales(db))if(s.customer&&matches(s.customer+" "+s.customerId,f.q)&&(!f.exact||s.customerId===f.exact)){
@@ -93,7 +94,7 @@ function filtered(p,db=data,f=prefs(p)){
  }
  if(p===6)rows=db.suppliers.filter(v=>matches(v.name,f.q)).map(v=>{
  const list=db.items.filter(r=>r.supplier===v.name)
- return {...v,list,units:list.reduce((n,r)=>n+r.stock,0),low:list.some(r=>r.stock<=2)}
+ return {...v,list,units:list.reduce((n,r)=>n+r.stock,0),low:list.some(needsStock)}
  }).filter(v=>!f.pick||v.low===(f.pick===1))
  if(p===2||p===7){
  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-[0,0,6,29][f.pick])
@@ -157,7 +158,7 @@ function directoryList(list){
  return `<section><div class="tools"><b>${escapeText(clientLabel({name:n,id:customerId}))}</b>${id<0?'':'<button data-chat="'+id+'">Abrir chat</button>'}</div>${orders.length} compras · ${money(price)}<details ${prefs(5).exact?'open':''}><summary>Pedidos</summary>${orders.map(s=>'<p>'+orderLink(s,s.orderNumber+' · '+escapeText(s.status||'Entregado'))+' '+receipt(s)+' · '+money(s.price)+'</p>').join('')}</details></section>`
  })
  if(page===6)cardList(list,({name,email,list,units})=>{
- return `<section><h2>${escapeText(name)}</h2>${escapeText(email)}<p>${list.length} variantes · ${units} unidades · ${list.filter(r=>r.stock<=2).length} por reponer</p><details><summary>Ver productos</summary>${list.map(r=>'<p>'+escapeText(label(r))+' · '+r.stock+' ud.</p>').join('')}</details></section>`
+ return `<section><h2>${escapeText(name)}</h2>${escapeText(email)}<p>${list.length} variantes · ${units} unidades · ${list.filter(needsStock).length} por reponer</p><details><summary>Ver productos</summary>${list.map(r=>'<p>'+escapeText(label(r))+' · '+r.stock+' ud.</p>').join('')}</details></section>`
  })
 
 }
@@ -505,7 +506,7 @@ function inventoryTree(items,rows,search){
  return html||'<p>Sin coincidencias</p>'
 }
 function row(r,i){
- return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(page===1?'Talla '+r.size:label(r))+'</b><br>'+money(r.price)+' · <span class="'+(!r.stock?'out':r.stock<=2?'low':'available')+'">'+r.stock+' ud.</span></div>'+
+ return '<div class="line">'+photoTag(r)+'<div><b>'+escapeText(page===1?'Talla '+r.size:label(r))+'</b><br>'+money(r.price)+' · <span class="'+(!r.stock?'out':needsStock(r)?'low':'available')+'">'+r.stock+' ud.</span></div>'+
  (page===1&&!cloud?'<button class="light" data-delete="'+i+'">Borrar variante</button>':'')+
  (page===1?'<button class="light" data-hold="'+i+'">'+(r.stock?'Reservar':'Lista de espera')+'</button><button class="light" data-share="'+i+'">Compartir</button><button class="light" data-edit="'+i+'">Editar</button>':'')+
  '<button data-sell="'+i+'" '+(r.stock?'':'disabled')+'>'+(r.stock?'Registrar venta':'Agotado')+'</button></div>'
@@ -702,7 +703,7 @@ function dashboard(items,sales){
  <section hidden id="breakdown"></section><div class="panels lower"><section class="recent"><div class="tools"><h2>Mensajes</h2><button class="light" data-all>Ver todos →</button></div>${chatList(conversations().slice(0,3))}</section>
  <section><h2>Más vendidos</h2><small>UNIDADES POR VARIANTE</small>
  ${ranked.map(([name,n])=>`<button class="light productRank" data-rank="${escapeText(name)}"><span class="rank">${escapeText(name)} <b>${n}</b></span><span class="track"><i style="width:${100*n/ranked[0][1]}%"></i></span></button>`).join('')||'<p>Al registrar ventas verás aquí qué tallas y colores tienen más salida.</p>'}</section>
- </div><h2>Para reponer</h2>${items.map((r,i)=>r.stock<=2?row(r,i):"").join('')||'Todas las variantes tienen más de 2 unidades.'}`
+ </div><h2>Para reponer</h2>${items.map((r,i)=>needsStock(r)?row(r,i):"").join('')||'Todas las variantes superan su mínimo.'}`
  $('#days').onchange=e=>{days=Number(e.target.value);render()}
  $('#mode').onchange=e=>{mode=e.target.value;render()}
 
@@ -892,7 +893,7 @@ editor.onsubmit=async e=>{
  const r=Object.fromEntries(new FormData(editor))
  for(const k of ['product','color','size']){r[k]=r[k].trim();if(!r[k])return $('#error').textContent='Completa los campos.'}
  if(data.items.some((x,i)=>i!==index&&norm(label(x))===norm(label(r))))return $('#error').textContent='Esta variante ya existe.'
- r.cost=Math.round(r.cost*100);r.price=Math.round(r.price*100);r.stock=Number(r.stock)
+ r.cost=Math.round(r.cost*100);r.price=Math.round(r.price*100);r.stock=Number(r.stock);r.minimum=Number(r.minimum)
  const photo=$('#photoFile').files[0]
  if(index>=0&&data.items[index].photo)r.photo=data.items[index].photo
  if(photo&&cloud)return $('#error').textContent='Las fotos están disponibles en la demo local.'
