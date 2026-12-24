@@ -64,25 +64,31 @@ function updateChat(id,msg,toggle=false){
 function answer(items,q){
  const intro='Soy el asistente automatizado. '
  const unknown=intro+'No puedo confirmarlo. Indica producto, color y talla o consulta al personal.'
- const text=fold(q).replace(/[¿?¡!,.:;]/g,' ').replace(/\s+/g,' ').trim()
+ const text=fold(q).replace(/\btenies\b/g,'teneis').replace(/\bcamseta\b/g,'camiseta').replace(/\bmediana\b/g,'m').replace(/[¿?¡!,.:;]/g,' ').replace(/\s+/g,' ').trim()
  if(/\b(persona|humano|humana|agente|empleado|alguien)\b/.test(text))return intro+'Puedes consultar al personal. La demo no conecta con personas reales.'
- if(/%|descuento|oferta|plazo|entrega|envio|devolucion|rebaja/.test(text))return unknown
+ if(/%|descuento|oferta|plazo|entrega|envio|devolucion|rebaja|promocion|cupon|cambiar/.test(text))return intro+'No puedo confirmarlo. Consulta al personal de la tienda.'
  if(/\bpedido\b/.test(text)){
  const id=text.match(/#?\d+/)?.[0]
  const name=text.split(/pedido (?:de |del )/)[1]
  const matches=data.sales.filter(s=>id?Number(s.orderNumber?.slice(1))===Number(id.replace('#','')):name&&(' '+fold(s.customer)+' ').includes(' '+name+' '))
  if(matches.length>1)return intro+'Hay varios pedidos. Indica el número para consultar uno.'
  const r=matches[0]
- return r&&statuses.includes(r.status)?intro+'Pedido '+r.orderNumber+' · '+r.status+'.':intro+'No puedo confirmarlo. Comprueba el número de pedido.'
+ return r&&statuses.includes(r.status)?intro+'Pedido '+r.orderNumber+' · '+r.status+'.':intro+'No puedo confirmarlo. Comprueba el número de pedido o consulta al personal.'
  }
  const sizes=/\btallas\b/.test(text)
  const tokenize=v=>fold(v).split(/\s+/).filter(Boolean).map(w=>({azules:'azul',blancas:'blanco',blanca:'blanco',negros:'negra',negro:'negra'})[w]||(w.length>3?w.replace(/s$/,''):w))
  const key=words=>words.sort().join(' ')
- const wanted=key(tokenize(text.replace(/\b(queda|quedan|teneis|hay|tienes|tiene|tienen|en|talla|tallas|del|de|la|las|los|el|cuanto|cuesta|cuestan|precio|que|por|favor|hola|una|un|me|puedes|decir|cual|es|disponibles|disponible)\b/g,' ')))
+ const wanted=key(tokenize(text.replace(/\b(alguna|algo|queda|quedan|teneis|hay|tienes|tiene|tienen|en|talla|tallas|del|de|la|las|los|el|cuanto|cuesta|cuestan|precio|que|por|favor|hola|una|un|me|puedes|decir|cual|es|disponibles|disponible)\b/g,' ')))
  const hits=items.filter(r=>key(tokenize([r.product,r.color,sizes?'':r.size].join(' ')))===wanted)
  if(sizes&&hits.length){
  const available=hits.filter(r=>r.stock>0).map(r=>r.size+' ('+r.stock+' ud.)')
  return intro+(available.length?'Tallas disponibles: '+available.join(', '):'Todas las tallas están agotadas.')
+ }
+ if(!hits.length&&wanted){
+  const options=items.filter(r=>wanted.split(' ').every(w=>tokenize([r.product,r.color,r.size].join(' ')).includes(w)))
+  const products=[...new Set(options.map(r=>r.product))]
+  if(products.length>1)return intro+'¿A qué producto te refieres? '+products.slice(0,4).join(', ')+'…'
+  if(options.length===1)hits.push(options[0])
  }
  if(hits.length!==1)return unknown
  const r=hits[0]
@@ -109,6 +115,7 @@ function assistantView(items){
  const fallback='Demo local: responde solo con los datos de la demo. Sin IA ni envío de mensajes.'
  const offline='Asistente con IA no disponible: no se pudo contactar con el servidor.'
  function unavailable(message){
+  previous=[]
   status.textContent=message
   mode.textContent=demo?fallback:''
  }
