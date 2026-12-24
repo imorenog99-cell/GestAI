@@ -140,3 +140,120 @@ Resultados del modo local en Chrome y del servidor con selección de herramienta
 Pasaron node test.cjs y node backend.test.cjs. Este último ejecuta assistant.test.cjs en un proceso aislado con la red de OpenAI simulada. También se probaron la ambigüedad, el seguimiento de precio, un pedido existente, los límites de entrada y la ausencia de cambios en el inventario.
 
 En Chrome a 1280 y 375 px se probó una copia aislada de la interfaz con la respuesta de disponibilidad generada por el backend sin clave. Se verificaron el aviso, el modo de emergencia y las diez frases repartidas entre ambos tamaños. La petición HTTP de prueba a 127.0.0.1 fue bloqueada en el entorno de ejecución y Chrome mostró una versión anterior en ese puerto. Queda pendiente comprobar el recorrido completo en el servidor local actualizado y repetir las consultas con una clave válida. La simulación no permite valorar el acierto del modelo ni el acceso de la cuenta.
+
+## Verificación de Datika · 2026-12-24
+
+1. **Automática.** Los tres procesos se ejecutaron de nuevo desde el clon limpio de GestAI en el commit `0ffb61a` y terminaron con código 0. Las respuestas de OpenAI de estas pruebas son simuladas.
+
+**`node test.cjs`**
+
+```text
+OK: venta, recarga simulada, stock, margen historico, tiendas y consulta desconocida
+OK: mensajes, lectura, tiendas y filtros
+OK: demo, proveedores, compras y pedidos
+OK: seguimiento y relación con cliente
+OK: gráficos, unidades y comparativa
+OK: numeración fija
+OK: carrito
+OK: catálogo
+OK: reservas y espera
+OK: cambio de talla y devolución con descuento
+OK: una única recepción
+OK: ajuste con historial
+OK: reset aislado y ocho apartados
+OK: producto, color, talla y stock tras la venta
+OK: número fijo al añadir otra venta
+OK: asistente local
+OK: filtros y limpieza en cinco apartados
+OK: homónimos, recompra y migración local
+OK: nombre de la tienda en el menú lateral
+OK: diez preguntas en modo local y envío mínimo de datos
+OK: una hoja con importes y unidades de los tres periodos
+```
+
+**`node backend.test.cjs`**
+
+```text
+OK: herramientas sin efectos en inventario
+OK: canales separados y mensajes caducados
+OK: host y origen configurables
+OK: contrato SQL estático y RLS
+Simulación: hola, queda la camiseta negra en M? Camiseta · Negra · M — 25.00 € · 26 ud.
+Simulación: ¿tenéis zapatillas blancas del 39? Zapatillas · Blanco · 39 — 69.00 € · 33 ud.
+Simulación: ¿cuánto cuesta la sudadera azul? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: ¿qué tallas hay de la camiseta negra? Tallas disponibles: Negra S (9 ud.), Negra M (26 ud.), Negra XL (17 ud.)
+Simulación: ¿dónde está mi pedido 241? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: ¿hacéis envíos a Valencia? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: ¿puedo cambiar la talla? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: quiero hablar con una persona No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: ¿me haces un descuento? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: tenies la camseta negra en M? Camiseta · Negra · M — 25.00 € · 26 ud.
+OK: asistente con herramientas simuladas y aislamiento de la demo
+OK: firma y cuenta de destino simuladas
+OK: contrato simulado de acceso
+```
+
+**`node assistant.test.cjs`**
+
+```text
+Simulación: hola, queda la camiseta negra en M? Camiseta · Negra · M — 25.00 € · 26 ud.
+Simulación: ¿tenéis zapatillas blancas del 39? Zapatillas · Blanco · 39 — 69.00 € · 33 ud.
+Simulación: ¿cuánto cuesta la sudadera azul? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: ¿qué tallas hay de la camiseta negra? Tallas disponibles: Negra S (9 ud.), Negra M (26 ud.), Negra XL (17 ud.)
+Simulación: ¿dónde está mi pedido 241? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: ¿hacéis envíos a Valencia? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: ¿puedo cambiar la talla? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: quiero hablar con una persona No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: ¿me haces un descuento? No puedo confirmarlo. Consulta al personal de la tienda.
+Simulación: tenies la camseta negra en M? Camiseta · Negra · M — 25.00 € · 26 ud.
+OK: asistente con herramientas simuladas y aislamiento de la demo
+```
+
+2. **Escritorio, 1366 px.** Prueba manual ejecutada en el clon en `127.0.0.1:4173`. Consulta el registro detallado debajo.
+3. **Móvil, 375 px.** Ocho vistas abiertas y medidas en el clon. Consulta el registro detallado debajo.
+
+**Supabase.** Pendiente de recibir la URL del proyecto vacío creado por el usuario, aplicar el SQL una vez y verificar el aislamiento entre tiendas con usuarios de prueba. El resultado estático de la prueba automática no acredita el comportamiento de RLS en Supabase.
+
+**OpenAI real.** Pendiente en el PC fuera de Codex. En esta ronda no se enviaron frases al modelo real. No hay resultados reales para las diez frases.
+
+
+El arranque del clon con `node server.cjs` en `127.0.0.1:4173` falló con `EADDRINUSE`. Otro proceso escucha en ese puerto. Las pruebas manuales y el restablecimiento de la demo quedan pendientes hasta poder arrancar el clon en el puerto solicitado.
+
+
+### Pruebas manuales · commit 0ffb61a
+
+El puerto quedó libre y el clon arrancó con `node server.cjs` en `127.0.0.1:4173`. Se usó el botón de restablecimiento de Moda Centro antes y después de las pruebas. No se verificó un borrado independiente de localStorage y de la caché.
+
+**2. Escritorio, 1366 px**
+
+- Inicio. Las barras usaron tonos verdes. Al pulsar el 18 de diciembre, se abrió el detalle de 633,00 €.
+- Inventario. Agotados mostró 3 variantes. Se seleccionó la ordenación ascendente por stock y MC-0001 devolvió 1 variante. Se guardó una imagen de prueba de 192 px y un mínimo de 11 con 9 unidades disponibles. La variante apareció en Poco stock. Se borró QA-4173 sin ventas y su búsqueda devolvió 0 variantes. El borrado de MC-0001 con ventas mostró un aviso y la variante siguió disponible.
+- Ventas y pedidos. Se registraron dos variantes de Camiseta Negra con subtotal de 50,00 €, descuento de 5,00 € y total de 45,00 €. El pedido #0241 se encontró al combinar número, fecha y estado Pendiente. Tras anularlo apareció en Anulado y se recuperó el stock inicial de S y M, 9 y 26 unidades.
+- Clientes y proveedores. El filtro por Lucía Pérez devolvió dos clientes con identificadores distintos y totales de 25,00 € y 828,00 €. Con productos por reponer devolvió 4 proveedores, con recuentos de variantes, unidades y productos por reponer.
+- Mensajes. El distintivo de WhatsApp usó tonos verdes. El avatar de Instagram mostró un degradado amarillo, magenta y violeta. Tras derivar la conversación de prueba, apareció Cerrar derivación.
+- Asistente. Las 10 frases se ejecutaron en modo local de emergencia al faltar la clave en el servidor del clon. Camiseta Negra M devolvió 26 unidades a 25,00 €, también con erratas. Zapatillas Blanco 39 devolvió 33 unidades a 69,00 €. La consulta por tallas devolvió S 9, M 26 y XL 17. La sudadera ambigua y el pedido inexistente devolvieron avisos. Envíos, cambios y descuentos remitieron al personal. La solicitud de hablar con una persona indicó que la demo no conecta con personas reales.
+- Informe. A 7 días mostró ingresos de 4.738,70 € y margen de 2.653,66 €. A 30 días mostró 20.301,10 € y 11.368,50 €. Se abrió el archivo XLSX de 30 días y se comprobó una sola hoja, Informe. También coincidieron las compras recibidas (0,00 €), el stock a coste (45.024,32 €) y los primeros productos visibles (Zapatillas 38 y Chaqueta 37).
+
+**3. Móvil, 375 px**
+
+- Se abrieron las ocho vistas. El ancho desplazable de la página coincidió con su ancho útil en las ocho. Todos los botones visibles y habilitados medidos tuvieron al menos 44 × 44 px.
+- Añadir variante, Registrar venta, Registrar pedido de proveedor, Añadir proveedor, Consultar y Simular envío midieron 48 px de alto. Informe, el acceso a Asistente y los controles secundarios de Clientes medidos tuvieron 44 px. Queda pendiente comprobar visualmente todos los textos y medir las acciones principales que no se midieron, incluidas las acciones por pedido.
+- En el asistente se ejecutaron 5 frases en modo local de emergencia. Se comprobó el aviso textual por falta de clave. Las respuestas coincidieron con escritorio para camiseta, zapatillas, sudadera, tallas y pedido 241.
+
+La verificación final queda pendiente de Supabase, las comprobaciones manuales indicadas y la prueba real de OpenAI en el PC fuera de Codex.
+
+
+## Venta, recarga y anulación en Moda Centro · 2026-12-24
+
+Prueba manual en `127.0.0.1:4173`, sobre el clon con base `0ffb61a` y los cambios locales de exportación Excel. Se restableció Moda Centro antes de empezar. La Camiseta Negra M tenía 26 unidades, precio de 25,00 € y coste de 11,00 € por unidad. Prueba Rey no figuraba en Clientes: 0 compras y 0,00 € gastados.
+
+| Paso | Stock M | Ingresos hoy | Ingresos 30 días | Margen hoy | Margen 30 días | Stock a coste | Pedido y cliente |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Restablecimiento inicial | 26 | 684,00 € | 20.301,10 € | 383,04 € | 11.368,50 € | 45.024,32 € | Último #0240. Prueba Rey ausente. |
+| Venta de 2 M, sin descuento | 24 | 734,00 € | 20.351,10 € | 411,04 € | 11.396,50 € | 45.002,32 € | #0241 Pendiente. Prueba Rey, 1 compra y 50,00 €. |
+| Tras recargar | 24 | 734,00 € | 20.351,10 € | 411,04 € | 11.396,50 € | 45.002,32 € | #0241 sigue Pendiente, Prueba Rey, 2 unidades por 50,00 €. |
+| Venta de control de 1 S | 24 | 759,00 € | 20.376,10 € | 425,04 € | 11.410,50 € | 44.991,32 € | #0242 Pendiente, Control Rey, 25,00 €. #0241 sigue con el mismo número y 50,00 €. |
+| Anulación de #0241 | 26 | 709,00 € | 20.326,10 € | 397,04 € | 11.382,50 € | 45.013,32 € | #0241 sigue visible como Anulado. Su búsqueda en ventas dio 0 y Prueba Rey dejó de figurar en Clientes. Los 25,00 € de #0242 siguen contabilizados. |
+| Restablecimiento final | 26 | 684,00 € | 20.301,10 € | 383,04 € | 11.368,50 € | 45.024,32 € | Último #0240. Las búsquedas de #0241 y #0242 dieron 0 pedidos y la búsqueda de Prueba Rey dio 0 ventas. |
+
+La barra del 24 de diciembre en Inicio subió de 684,00 € a 734,00 €. Su detalle mostró Prueba Rey y Camiseta Negra M × 2. La venta sumó 50,00 € de ingresos y 28,00 € de margen en ambos periodos, y restó 22,00 € al stock a coste. La anulación revirtió las tres variaciones. Los importes y las unidades observados coincidieron con los esperados.
