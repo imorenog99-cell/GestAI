@@ -61,7 +61,7 @@ function dashboard(items,sales){
  const short=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})
  const bars=points.map((p,i)=>{
  const v=p[mode],text=short(p.date)+' · '+money(v)
- return `<button class="bar" title="${text}" aria-label="${text}" data-point="${i}">${barLabels(p.date,chartMoney(v),scale(Math.max(0,v)-low))}<i style="bottom:${scale(Math.min(0,v)-low)}%;height:${scale(Math.abs(v))}%;background:var(--blue)"></i></button>`
+ return `<button class="bar" title="${text}" aria-label="${text}" data-point="${i}">${barLabels(p.date,chartMoney(v),scale(Math.max(0,v)-low))}<i style="bottom:${scale(Math.min(0,v)-low)}%;height:${scale(Math.abs(v))}%;background:var(--daily)"></i></button>`
  }).join('')
  const ranked=[...top].sort((a,b)=>b[1]-a[1]).slice(0,4)
  const stats=points.map(p=>[p.price,p.profit,p.count,p.count?p.price/p.count:0])
@@ -79,7 +79,7 @@ function dashboard(items,sales){
  const activity=chartAxis(points.flatMap(p=>[p.units,p.count]))
  const volume=points.map((p,i)=>{
  const text=short(p.date)+' · '+p.count+(p.count===1?' venta · ':' ventas · ')+p.units+(p.units===1?' unidad':' unidades')
- return `<button class="bar" data-day="${i}" title="${text}" aria-label="${text}">${barLabels(p.date,p.count+' / '+p.units,activity.scale(Math.max(p.units,p.count)))}<i style="height:${activity.scale(p.units)}%;bottom:0;background:#a9c8fc"></i><i style="height:${activity.scale(p.count)}%;bottom:0;background:var(--blue)"></i></button>`
+ return `<button class="bar" data-day="${i}" title="${text}" aria-label="${text}">${barLabels(p.date,p.count+' / '+p.units,activity.scale(Math.max(p.units,p.count)))}<i style="height:${activity.scale(p.units)}%;bottom:0;background:var(--units)"></i><i style="height:${activity.scale(p.count)}%;bottom:0;background:var(--sales)"></i></button>`
  }).join('')
  const best=points.reduce((best,p)=>p.price>best.price?p:best)
  view.innerHTML=`

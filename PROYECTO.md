@@ -97,7 +97,7 @@ La cabecera, el título y el manifiesto muestran Datika. El menú lateral muestr
 
 - Fondo #F6F7F8, cabecera y navegación #0F2A44, acento #2563EB y fondo secundario #EFF6FF.
 - Tarjetas blancas #FFFFFF con bordes #E5E7EB, radio de 8 px, sombra suave y separación de 12 px. Tipografía del sistema, texto principal #111827 y secundario #526174.
-- Correcto #166534 sobre #DCFCE7, aviso #854D0E sobre #FEF3C7, error o anulación #991B1B sobre #FEE2E2. Gráficos en azul con segunda serie #A9C8FC.
+- Correcto #166534 sobre #DCFCE7, aviso #854D0E sobre #FEF3C7, error o anulación #991B1B sobre #FEE2E2.
 - Contraste calculado de blanco sobre cabecera 14,63:1, blanco sobre botón azul 5,17:1 y secundario sobre fondo de página 5,90:1.
 
 En Chrome se revisaron Inicio, Inventario, Registrar ventas, Pedidos, Mensajes, Clientes, Proveedores, Asistente e Informe en marcos de 1366 y 375 px. No se detectó desbordamiento horizontal de página ni recortes en los controles medidos. A 375 px la marca y el selector quedan en una fila con al menos 17 px entre ellos. Pasaron node test.cjs y node backend.test.cjs.
@@ -105,3 +105,9 @@ En Chrome se revisaron Inicio, Inventario, Registrar ventas, Pedidos, Mensajes, 
 ## Colores de Mensajes
 
 Solo en la bandeja y el chat, WhatsApp usa #25D366 y respuestas propias #E7F8EE. Instagram usa el degradado #FEDA75, #D62976 y #962FBF con mensajes #FDF2F8. Las etiquetas, indicadores y bordes interiores identifican el canal. El texto de los mensajes es negro.
+
+## Colores de las gráficas de Inicio
+
+Evolución diaria alterna #059669, #14B8A6, #84CC16, #047857, #10B981, #0D9488 y #65A30D. Actividad comercial identifica ventas con #047857 y unidades con #A3E635 tanto en las barras como en los puntos de la leyenda. Las cifras permanecen oscuras. Los minigráficos y Más vendidos comparten los tonos verdes. Informe conserva sus cifras y su tabla sin gráficas.
+
+Verificación en Chrome con datos ficticios a 1360 y 375 px. Se revisaron la lista, ambos chats y la leyenda, y se abrió el detalle diario desde las dos gráficas. Pasaron node test.cjs y node backend.test.cjs.
